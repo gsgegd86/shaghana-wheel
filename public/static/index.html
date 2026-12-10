@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0a10" />
+<title>عجلة شغلانة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">ش</span>
+      <span class="brand-text">شغلانة<small>عجلة المكافآت</small></span>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <!-- ============ 1) العجلة ============ -->
+    <section class="view is-active" id="view-wheel">
+      <div class="balance-card">
+        <div class="balance-label">رصيدك الحالي</div>
+        <div class="balance-value"><span id="balance">0.00</span> <span class="cur">جنيه</span></div>
+        <div class="balance-meta">
+          <span class="pill"><b id="points">0</b> نقطة</span>
+          <span class="pill"><b id="spins">0</b> لفة متبقية</span>
+        </div>
+      </div>
+
+      <div class="wheel-stage">
+        <div class="wheel-glow"></div>
+        <div class="pointer"></div>
+        <div class="wheel-rotor" id="rotor">
+          <svg id="wheel" viewBox="0 0 320 320" aria-label="عجلة المكافآت"></svg>
+        </div>
+        <button class="spin-btn" id="spinBtn" type="button">لف</button>
+      </div>
+
+      <div class="card invites-card">
+        <div class="invites-top">
+          <div>
+            <b>دعواتك</b>
+            <span class="invites-count"><span id="invites">0</span> من <span id="invitesNeed">3</span> — كل ما تكمّلهم تاخد لفة</span>
+          </div>
+          <button type="button" class="ghost-btn" id="inviteBtn">سجّل دعوة</button>
+        </div>
+        <div class="progress"><i id="invitesBar"></i></div>
+      </div>
+    </section>
+
+    <!-- ============ 2) المهام ============ -->
+    <section class="view" id="view-tasks">
+      <h2 class="view-title">مهام تكسب منها نقاط</h2>
+      <p class="view-sub">بدل الحظ، خلّي المكافأة على شغل حقيقي.</p>
+      <ul class="task-list" id="taskList"></ul>
+      <p class="hint">المهام بتتجدد، وكل مهمة بتدّي مكافأتها مرة واحدة.</p>
+    </section>
+
+    <!-- ============ 3) المحفظة / السحب ============ -->
+    <section class="view" id="view-wallet">
+      <div class="wallet-head">
+        <div class="balance-label">المتاح للسحب</div>
+        <div class="balance-value big"><span id="balanceWallet">0.00</span> <span class="cur">جنيه</span></div>
+        <div class="wallet-note">أقل مبلغ للسحب 20 جنيه</div>
+      </div>
+
+      <form class="card withdraw-form" id="withdrawForm">
+        <label class="field">
+          <span>المبلغ</span>
+          <input id="amount" type="number" inputmode="decimal" placeholder="20" min="20" step="1" />
+        </label>
+
+        <div class="field">
+          <span>طريقة الاستلام</span>
+          <div class="chips" id="methodChips">
+            <button type="button" class="chip is-on" data-method="فودافون كاش">فودافون كاش</button>
+            <button type="button" class="chip" data-method="إنستاباي">إنستاباي</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>رقم المحفظة</span>
+          <input id="walletPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="01025718779" />
+        </label>
+
+        <button type="submit" class="primary-btn">اطلب سحب</button>
+        <p class="form-msg" id="withdrawMsg"></p>
+      </form>
+
+      <h3 class="mini-title">آخر الحركات</h3>
+      <ul class="history" id="history"></ul>
+    </section>
+
+    <!-- ============ 4) حسابي ============ -->
+    <section class="view" id="view-account">
+      <div class="card profile">
+        <div class="avatar">ع</div>
+        <div>
+          <b id="userName">عمرو</b>
+          <span class="muted">عضو من ديسمبر ٢٠٢٦</span>
+        </div>
+      </div>
+
+      <ul class="rows card">
+        <li><span>الرصيد</span><b><span id="balanceAccount">0.00</span> جنيه</b></li>
+        <li><span>النقاط</span><b id="pointsAccount">0</b></li>
+        <li><span>اللفات المتبقية النهاردة</span><b id="spinsAccount">0</b></li>
+        <li><span>اللغة</span><b>العربية</b></li>
+      </ul>
+
+      <a class="card admin-link" href="/admin">
+        <span>لوحة الإدارة</span>
+        <span class="muted">الإعدادات والمهام والنسب ←</span>
+      </a>
+    </section>
+
+  </main>
+
+  <nav class="tabbar">
+    <button type="button" class="tab is-on" data-view="wheel">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8v16.4M3.8 12h16.4M6.2 6.2l11.6 11.6M17.8 6.2L6.2 17.8"/><circle cx="12" cy="12" r="2.2" class="fill"/></svg>
+      <span>العجلة</span>
+    </button>
+    <button type="button" class="tab" data-view="tasks">
+      <svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="16" rx="3"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4"/></svg>
+      <span>المهام</span>
+    </button>
+    <button type="button" class="tab" data-view="wallet">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="3"/><path d="M3.5 10.5h17"/><circle cx="16.5" cy="14.5" r="1.3" class="fill"/></svg>
+      <span>المحفظة</span>
+    </button>
+    <button type="button" class="tab" data-view="account">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.8" r="3.6"/><path d="M4.8 20c.8-3.6 3.7-5.6 7.2-5.6s6.4 2 7.2 5.6"/></svg>
+      <span>حسابي</span>
+    </button>
+  </nav>
+
+  <!-- ورقة النتيجة -->
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet" id="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-icon" id="sheetIcon"></div>
+    <h3 id="sheetTitle">مبروك</h3>
+    <p id="sheetText">كسبت 50 نقطة</p>
+    <button type="button" class="primary-btn" id="sheetClose">تمام</button>
+  </div>
+
+</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

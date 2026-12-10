@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0a10" />
+<title>لوحة الإدارة — عجلة شغلانة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="stylesheet" href="/static/admin.css" />
+</head>
+<body class="admin-body">
+<div class="app admin-app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">ش</span>
+      <span class="brand-text">لوحة الإدارة<small>عجلة شغلانة</small></span>
+    </div>
+    <a class="demo-chip" href="/">التطبيق</a>
+  </header>
+
+  <section class="view is-active" id="loginView">
+    <form class="card admin-login" id="loginForm">
+      <h2 class="view-title">ادخل بكلمة السر</h2>
+      <p class="view-sub">اللوحة بتتفتح من تليجرام بصاحب الحساب المسموح له.</p>
+      <label class="field">
+        <span>كلمة السر</span>
+        <input id="password" type="password" placeholder="••••" autocomplete="current-password" />
+      </label>
+      <button class="primary-btn" type="submit">دخول</button>
+      <p class="form-msg err" id="loginMsg"></p>
+    </form>
+  </section>
+
+  <section class="view" id="panelView">
+
+    <div class="admin-me">
+      <span>متصل كـ <b id="meName">—</b></span>
+      <span id="meId">—</span>
+    </div>
+
+    <div class="card admin-stats">
+      <div><span>الرصيد (جنيه)</span><b id="stBalance">0</b></div>
+      <div><span>النقاط</span><b id="stPoints">0</b></div>
+      <div><span>اللفات</span><b id="stSpins">0</b></div>
+      <div><span>الدعوات</span><b id="stInvites">0</b></div>
+    </div>
+
+    <!-- 1) إعدادات اللفة -->
+    <h2 class="admin-h">إعدادات اللفة</h2>
+    <form class="card admin-block" id="settingsForm">
+      <label class="field">
+        <span>كام دعوة تفتح لفة واحدة؟</span>
+        <input id="invitesPerSpin" type="number" min="1" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>أقل مبلغ للسحب (جنيه)</span>
+        <input id="minWithdraw" type="number" min="1" step="1" inputmode="numeric" />
+      </label>
+      <button class="primary-btn" type="submit">حفظ الإعدادات</button>
+      <p class="form-msg" id="settingsMsg"></p>
+    </form>
+
+    <!-- 2) الجوايز والنسب -->
+    <h2 class="admin-h">الجوايز ونسب الحظ</h2>
+    <p class="view-sub">تقدر تغيّر اسم كل جايزة وقيمتها ووزنها. الوزن الأعلى = بتطلع أكتر، والنسبة بتتحسب لوحدها.</p>
+    <form class="card admin-block" id="segmentsForm">
+      <ul class="seg-list" id="segmentList"></ul>
+      <div class="weight-total"><span>مجموع النسب</span><b id="weightTotal">100%</b></div>
+      <button class="primary-btn" type="submit">حفظ الجوايز</button>
+      <p class="form-msg" id="segmentsMsg"></p>
+    </form>
+
+    <!-- 3) الرسائل -->
+    <h2 class="admin-h">رسائل النتيجة</h2>
+    <p class="view-sub">النص اللي بيظهر بعد اللفة. اكتب <b>{prize}</b> عشان يتحول لاسم الجايزة.</p>
+    <form class="card admin-block" id="messagesForm">
+      <div class="msg-list" id="messageList"></div>
+      <button class="primary-btn" type="submit">حفظ الرسائل</button>
+      <p class="form-msg" id="messagesMsg"></p>
+    </form>
+
+    <!-- 4) المهام -->
+    <h2 class="admin-h">المهام</h2>
+    <ul class="admin-tasks" id="adminTasks"></ul>
+
+    <form class="card admin-block" id="taskForm">
+      <label class="field">
+        <span>اسم المهمة</span>
+        <input id="taskTitle" type="text" placeholder="مثال: اشترك في القناة" />
+      </label>
+      <div class="field">
+        <span>نوع المهمة</span>
+        <div class="chips" id="typeChips">
+          <button type="button" class="chip is-on" data-type="subscribe">اشتراك</button>
+          <button type="button" class="chip" data-type="download">تحميل</button>
+          <button type="button" class="chip" data-type="interact">تفاعل</button>
+        </div>
+      </div>
+      <div class="two-cols">
+        <div class="field">
+          <span>المكافأة</span>
+          <div class="chips" id="rewardChips">
+            <button type="button" class="chip is-on" data-reward="spin">لفة</button>
+            <button type="button" class="chip" data-reward="money">فلوس</button>
+            <button type="button" class="chip" data-reward="points">نقاط</button>
+          </div>
+        </div>
+        <label class="field">
+          <span>القيمة</span>
+          <input id="taskValue" type="number" min="1" step="1" value="1" inputmode="numeric" />
+        </label>
+      </div>
+      <button class="primary-btn" type="submit">أضف المهمة</button>
+      <p class="form-msg" id="taskMsg"></p>
+    </form>
+
+    <h2 class="admin-h">اللاعبين</h2>
+    <ul class="admin-tasks" id="playersList"></ul>
+
+    <h2 class="admin-h">سجل فتح اللوحة</h2>
+    <ul class="events" id="eventsList"></ul>
+
+    <button type="button" class="ghost-btn wide" id="resetBtn">رجّع بيانات اللاعبين لأولها</button>
+    <p class="hint">بيانات اللاعب (الرصيد واللفات والسجل) بتترجع لأولها لما السيرفر يرستِرت.</p>
+  </section>
+
+</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/static/admin.js"></script>
+</body>
+</html>

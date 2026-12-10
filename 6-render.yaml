@@ -1,0 +1,9 @@
+# إعداد Render: لو ربطت الريبو كـ Blueprint، Render هيقرأ الملف ده لوحده.
+services:
+  - type: web
+    name: shaghana-wheel
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz

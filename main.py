@@ -42,13 +42,18 @@ app = FastAPI(title="عجلة شغلانة")
 # مسار فولدر static بالنسبة للملف نفسه (عشان يشتغل على أي استضافة)
 BASE_DIR = Path(__file__).resolve().parent
 
-# ملفات الواجهة (HTML/CSS/JS) جنب main.py في نفس الفولدر، والروابط /static/... زي ما هي.
-STATIC_DIR = BASE_DIR
+# ملفات الواجهة في public/static. على Vercel الـ CDN بيقدّمها على طول،
+# ومحليًا (أو على أي استضافة تانية) السيرفر بيقدّمها من نفس المكان.
+STATIC_DIR = BASE_DIR / "public" / "static"
 ASSETS = {"index.html", "admin.html", "app.js", "admin.js", "style.css", "admin.css"}
 
 # توكن البوت بييجي من متغيّر البيئة بس (على Render: Settings → Environment).
 # لو مش موجود، التطبيق بيشتغل بوضع تجريبي بلاعب واحد عشان المعاينة.
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+
+# مسار كلمة السر (للتشغيل المحلي بس) لازم يتفعّل صريح بمتغيّر بيئة.
+# في الإنتاج منفعّلوش خالص: الدخول للوحة من تليجرام بس.
+ALLOW_LOCAL_ADMIN = os.environ.get("ALLOW_LOCAL_ADMIN", "0").strip() == "1"
 INIT_DATA_MAX_AGE = 24 * 60 * 60  # ثانية
 
 # الأدمن: أرقام تليجرام المسموح لها تفتح اللوحة. الرقم بييجي من initData الموثّق بس،
@@ -235,6 +240,7 @@ async def backup_loop():
         try:
             snap = _snapshot("auto")
             snapshot_id = store.save_snapshot(snap, "auto", keep=BACKUP_KEEP)
+            store.set_meta("last_snapshot_at", str(int(time.time())))
             fingerprint = _fingerprint(snap)
             last_sent_at = float(store.get_meta("last_sent_at") or 0)
             changed = fingerprint != (store.get_meta("last_fingerprint") or "")
@@ -250,6 +256,57 @@ async def backup_loop():
         except Exception as exc:  # noqa: BLE001
             print(f"[backup] فشلت الدورة: {exc}", flush=True)
         await asyncio.sleep(BACKUP_EVERY)
+
+
+# على الاستضافات اللي بتشغّل التطبيق كـ Function (زي Vercel) مفيش عملية طويلة
+# عايشة، فمفيش دورة في الخلفية. عشان كده بنعمل نفس الشغل بشكل "كسول": أول ما
+# ييجي أي طلب، بنحمّل الحالة لو لسه محمّلتش، وبنشوف هل حان وقت نسخة جديدة.
+_loaded = False
+_last_check = 0.0
+
+
+def _ensure_ready():
+    """تتحمّل أول طلب: تحميل الحالة المحفوظة + نسخة احتياطية لو حان وقتها."""
+    global _loaded, _last_check
+    if not store.enabled():
+        return
+    now = time.time()
+    if not _loaded:
+        try:
+            store.init()
+            saved = store.load_state()
+            if saved and _apply(saved):
+                print(f"[store] رجعت الحالة المحفوظة ({saved.get('saved_at')})", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[store] فشل التحميل: {exc}", flush=True)
+        _loaded = True
+    # بنفكر نعمل نسخة على الأكثر كل ٥ دقايق، عشان كل طلب ميعملش استعلام زيادة
+    if now - _last_check < 300:
+        return
+    _last_check = now
+    try:
+        last_snapshot = float(store.get_meta("last_snapshot_at") or 0)
+        if now - last_snapshot >= BACKUP_EVERY:
+            snap = _snapshot("auto")
+            store.save_snapshot(snap, "auto", keep=BACKUP_KEEP)
+            store.set_meta("last_snapshot_at", str(int(now)))
+            fingerprint = _fingerprint(snap)
+            changed = fingerprint != (store.get_meta("last_fingerprint") or "")
+            last_sent_at = float(store.get_meta("last_sent_at") or 0)
+            if changed or (now - last_sent_at) >= BACKUP_DAILY_EVERY:
+                why = "تغيير في الإعدادات أو اللاعبين" if changed else "نسخة اليوم"
+                if _send_to_telegram(snap, why):
+                    store.set_meta("last_sent_at", str(int(now)))
+                    store.set_meta("last_fingerprint", fingerprint)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backup] فشلت النسخة: {exc}", flush=True)
+
+
+@app.middleware("http")
+async def lifecycle(request, call_next):
+    """بنضمن إن الحالة محمّلة والنسخة الاحتياطية بتحصل على أي استضافة."""
+    _ensure_ready()
+    return await call_next(request)
 
 
 # ---------------------------------------------------------------------------
@@ -365,6 +422,8 @@ def admin_user(
             raise HTTPException(status_code=403, detail="الحساب ده مش مصرّح له باللوحة")
         return user
 
+    if not ALLOW_LOCAL_ADMIN:
+        raise HTTPException(status_code=403, detail="اللوحة بتتفتح من تليجرام بس")
     host = request.client.host if request.client else ""
     if host not in ("127.0.0.1", "::1", "testclient"):
         raise HTTPException(status_code=403, detail="اللوحة بتتفتح من تليجرام بس")
@@ -629,7 +688,7 @@ def static_file(name: str):
     """بنقدّم ملفات الواجهة من فولدر المشروع، وبس الملفات المسموح بيها."""
     if name not in ASSETS:
         raise HTTPException(status_code=404, detail="مش موجود")
-    return FileResponse(BASE_DIR / name)
+    return FileResponse(STATIC_DIR / name)
 
 
 @app.on_event("startup")

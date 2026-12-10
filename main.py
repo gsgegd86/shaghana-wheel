@@ -688,7 +688,10 @@ def static_file(name: str):
     """بنقدّم ملفات الواجهة من فولدر المشروع، وبس الملفات المسموح بيها."""
     if name not in ASSETS:
         raise HTTPException(status_code=404, detail="مش موجود")
-    return FileResponse(STATIC_DIR / name)
+    path = STATIC_DIR / name
+    if not path.exists():
+        path = BASE_DIR / name
+    return FileResponse(path)
 
 
 @app.on_event("startup")

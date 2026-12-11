@@ -252,3 +252,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .ban-badge{font-size:11.5px;font-weight:800;color:#FFD9D5;background:rgba(198,54,46,.22);
   border:1px solid rgba(198,54,46,.5);padding:4px 10px;border-radius:9px}
 .ban-why{font-size:11.5px;color:var(--muted);flex:1;min-width:120px}
+
+/* الثيمات */
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.theme-card{display:grid;gap:8px;padding:10px;border-radius:14px;cursor:pointer;
+  background:var(--card);border:1px solid var(--card-line);color:var(--ink);font-family:inherit}
+.theme-card.is-on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 8px 20px rgba(0,0,0,.35)}
+.theme-preview{display:flex;gap:4px;height:44px;border-radius:10px;border:1px solid;padding:5px;align-items:flex-end}
+.theme-preview i{flex:1;height:14px;border-radius:5px}
+.theme-preview i:nth-child(2){height:22px}
+.theme-preview i:nth-child(3){height:9px}
+.theme-name{font-size:12.5px;font-weight:800;text-align:center}

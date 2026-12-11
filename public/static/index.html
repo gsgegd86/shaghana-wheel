@@ -34,12 +34,12 @@
           <b id="spins">0</b>
         </div>
         <div class="stat-box">
-          <span>الرصيد</span>
+          <span>رصيد الجنيه</span>
           <b><span id="balance">0.00</span> <small>جنيه</small></b>
         </div>
       </div>
 
-      <div class="points-line">نقاطك: <b id="points">0</b> نقطة</div>
+      <div class="points-line">نقاط المتجر: <b id="points">0</b> نقطة</div>
 
       <div class="wheel-stage">
         <div class="wheel-glow"></div>
@@ -78,8 +78,8 @@
     <!-- ============ 3) المتجر ============ -->
     <section class="view" id="view-store">
       <h2 class="view-title">المتجر</h2>
-      <p class="view-sub">حوّل نقاطك لحاجة تستفيد بيها.</p>
-      <div class="store-points">نقاطك: <b id="storePoints">0</b></div>
+      <p class="view-sub">المتجر بيتدفع بالنقاط بس. الجنيه للسحب من المحفظة.</p>
+      <div class="store-points">نقاط المتجر: <b id="storePoints">0</b></div>
       <ul class="store-grid" id="storeList"></ul>
       <h3 class="mini-title">طلباتي</h3>
       <ul class="history" id="myRedemptions"></ul>
@@ -95,7 +95,7 @@
 
       <form class="card withdraw-form" id="withdrawForm">
         <label class="field">
-          <span>المبلغ</span>
+          <span>المبلغ (من رصيد الجنيه)</span>
           <input id="amount" type="number" inputmode="decimal" placeholder="20" min="20" step="1" />
         </label>
 
@@ -135,9 +135,9 @@
       </div>
 
       <ul class="rows card">
-        <li><span>الرصيد</span><b><span id="balanceAccount">0.00</span> جنيه</b></li>
+        <li><span>رصيد الجنيه</span><b><span id="balanceAccount">0.00</span> جنيه</b></li>
         <li><span>إجمالي اللي كسبته</span><b><span id="earnedAccount">0.00</span> جنيه</b></li>
-        <li><span>النقاط</span><b id="pointsAccount">0</b></li>
+        <li><span>نقاط المتجر</span><b id="pointsAccount">0</b></li>
         <li><span>اللفات المتبقية النهاردة</span><b id="spinsAccount">0</b></li>
         <li><span>اللغة</span><b>العربية</b></li>
       </ul>

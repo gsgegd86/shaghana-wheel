@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0a10" />
-<title>لوحة الإدارة — عجلة شغلانة</title>
+<title>لوحة الإدارة — عجلة الحظ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
@@ -17,7 +17,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">ش</span>
-      <span class="brand-text">لوحة الإدارة<small>عجلة شغلانة</small></span>
+      <span class="brand-text">لوحة الإدارة<small>عجلة الحظ</small></span>
     </div>
     <a class="demo-chip" href="/">التطبيق</a>
   </header>
@@ -94,8 +94,10 @@
       <p class="view-sub">تقدر تغيّر اسم كل جايزة وقيمتها ووزنها. الوزن الأعلى = بتطلع أكتر، والنسبة بتتحسب لوحدها.</p>
       <form class="card admin-block" id="segmentsForm">
         <ul class="seg-list" id="segmentList"></ul>
-        <div class="weight-total"><span>مجموع النسب</span><b id="weightTotal">100%</b></div>
-        <button class="primary-btn" type="submit">حفظ الجوايز</button>
+        <button type="button" class="ghost-btn wide" id="addSegmentBtn">+ ضيف قطاع</button>
+        <div class="weight-total"><span>مجموع الأوزان</span><b id="weightTotal">100</b></div>
+        <p class="hint">النسب بتتحسب من الأوزان لوحدها. «لفة إضافية» بتزيد لفة، و«حظ أوفر» مش بتدفع حاجة، و«فلوس» بتضيف المبلغ للرصيد.</p>
+        <button class="primary-btn" type="submit">حفظ العجلة</button>
         <p class="form-msg" id="segmentsMsg"></p>
       </form>
 
@@ -113,6 +115,11 @@
       <h2 class="admin-h">المهام</h2>
       <ul class="admin-tasks" id="adminTasks"></ul>
 
+      <h2 class="admin-h">إثباتات مستنية المراجعة</h2>
+      <p class="view-sub">اللاعب بيبعت الصورة للبوت، وهي بتظهر هنا. المكافأة بتتصرف لما توافق.</p>
+      <ul class="admin-tasks" id="proofsList"></ul>
+      <p class="form-msg" id="proofsMsg"></p>
+
       <form class="card admin-block" id="taskForm">
         <label class="field">
           <span>اسم المهمة</span>
@@ -122,10 +129,16 @@
           <span>نوع المهمة</span>
           <div class="chips" id="typeChips">
             <button type="button" class="chip is-on" data-type="subscribe">اشتراك</button>
+            <button type="button" class="chip" data-type="proof">سكرين إثبات</button>
             <button type="button" class="chip" data-type="download">تحميل</button>
             <button type="button" class="chip" data-type="interact">تفاعل</button>
           </div>
         </div>
+        <label class="field" id="taskChannelField">
+          <span>قناة المهمة (@username أو رقمها)</span>
+          <input id="taskChannel" type="text" placeholder="@channel" dir="ltr" />
+        </label>
+        <p class="hint" id="taskKindHint">مهمة الاشتراك بتتحقق من تليجرام نفسها: البوت لازم يكون أدمن في القناة.</p>
         <div class="two-cols">
           <div class="field">
             <span>المكافأة</span>

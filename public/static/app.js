@@ -196,7 +196,7 @@ function buildWheel(labels, kinds, colors) {
               fill="${pal.ink}">${label}</text>`;
   });
 
-  svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(245,199,90,.65)" stroke-width="5"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--gold)" stroke-opacity=".65" stroke-width="5"/>`;
   svg += `<circle cx="${cx}" cy="${cy}" r="${R - 9}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1"/>`;
   $("wheel").innerHTML = svg;
 }
@@ -460,6 +460,7 @@ async function loadState() {
   const res = await api("/api/state");
   const data = await res.json();
   state = { ...state, ...data };
+  document.body.dataset.theme = data.theme || "gold";
   if (data.banned) {
     showBan(data.reason || "");
     return;

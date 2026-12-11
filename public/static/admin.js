@@ -88,6 +88,7 @@ function render() {
         <div class="p-adjust">
           <input type="number" step="0.25" placeholder="جنيه" data-adj-money="${p.id}" inputmode="decimal" />
           <input type="number" step="1" placeholder="نقاط" data-adj-points="${p.id}" inputmode="numeric" />
+          <input type="number" step="1" placeholder="لفات" data-adj-spins="${p.id}" inputmode="numeric" />
           <button type="button" class="mini-btn" data-adj-add="${p.id}">زوّد</button>
           <button type="button" class="mini-btn no" data-adj-sub="${p.id}">خصم</button>
         </div>
@@ -142,10 +143,11 @@ function render() {
           else if (e.kind === "unban") bits.push("فك إيقاف");
           if (e.money) bits.push(`${e.money > 0 ? "+" : ""}${e.money.toFixed(2)} جنيه`);
           if (e.points) bits.push(`${e.points > 0 ? "+" : ""}${e.points} نقطة`);
+          if (e.spins) bits.push(`${e.spins > 0 ? "+" : ""}${e.spins} لفة`);
           return `<li class="adj-row">
             <span class="adj-who">${e.player_name || e.player}</span>
-            <span class="adj-what ${e.money + e.points >= 0 ? "ok" : "no"}">${bits.join(" · ")}</span>
-            <span class="adj-before">${e.kind === "ban" || e.kind === "unban" ? (e.note || "") : `كان ${Number(e.before_balance).toFixed(2)} / ${e.before_points}`}</span>
+            <span class="adj-what ${(e.money + e.points + (e.spins || 0)) >= 0 ? "ok" : "no"}">${bits.join(" · ")}</span>
+            <span class="adj-before">${e.kind === "ban" || e.kind === "unban" ? (e.note || "") : `كان ${Number(e.before_balance).toFixed(2)} / ${e.before_points}${e.before_spins != null ? " / " + e.before_spins + " لفة" : ""}`}</span>
             <span class="adj-at">${e.at}</span>
           </li>`;
         }).join("")
@@ -666,17 +668,20 @@ async function unbanPlayer(pid) {
 async function adjustPlayer(pid, add) {
   const moneyEl = document.querySelector(`[data-adj-money="${pid}"]`);
   const pointsEl = document.querySelector(`[data-adj-points="${pid}"]`);
+  const spinsEl = document.querySelector(`[data-adj-spins="${pid}"]`);
   const sign = add ? 1 : -1;
   const money = sign * (parseFloat(moneyEl && moneyEl.value) || 0);
   const points = sign * (parseFloat(pointsEl && pointsEl.value) || 0);
+  const spins = sign * (parseInt(spinsEl && spinsEl.value, 10) || 0);
   const msg = $("adjustMsg");
   try {
     await api(`/api/admin/players/${pid}/adjust`, {
       method: "POST",
-      body: JSON.stringify({ money, points }),
+      body: JSON.stringify({ money, points, spins }),
     });
     if (moneyEl) moneyEl.value = "";
     if (pointsEl) pointsEl.value = "";
+    if (spinsEl) spinsEl.value = "";
     if (msg) { msg.className = "form-msg ok"; msg.textContent = add ? "اتزود ✓" : "اتخصم ✓"; }
     await load();
   } catch (err) {

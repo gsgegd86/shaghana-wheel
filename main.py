@@ -978,6 +978,20 @@ def _invite_daily_bump(player: dict) -> None:
     player["invite_daily"] = rec
 
 
+def _invite_credit(inviter: dict, need: int, note: str = "موثّقة") -> bool:
+    """بتزوّد عدّاد الدعوات، ولما يكمّل العتبة: لفة زيادة + علامة احتفال،
+    والعداد يرجع صفر. العلامة بتفضل لحد ما اللاعب يشوف الاحتفال بنفسه."""
+    inviter["invites"] = int(inviter.get("invites", 0)) + 1
+    if inviter["invites"] < need:
+        return False
+    inviter["spins_left"] = int(inviter.get("spins_left", 0)) + 1
+    inviter["invites"] = 0
+    inviter["invite_win"] = {"need": need, "at": int(time.time()),
+                             "spins": int(inviter["spins_left"])}
+    _log(inviter, "spin", f"كمّلت {need} دعوات {note} — خدت لفة زيادة", 0)
+    return True
+
+
 def _count_pending_invite(joiner_id: str, joiner_name: str = "") -> dict | None:
     """بتتنادى لما شخص يعدّي خطوة الاشتراك: بتسجل الدعوة لصاحب اللينك."""
     now = int(time.time())
@@ -998,14 +1012,9 @@ def _count_pending_invite(joiner_id: str, joiner_name: str = "") -> dict | None:
         _persist("invite-capped")
         return {"counted": False, "capped": True}
     need = max(1, int(settings.get("invites_per_spin") or 3))
-    inviter["invites"] = int(inviter.get("invites", 0)) + 1
     _invite_daily_bump(inviter)
-    got_spin = False
-    if inviter["invites"] % need == 0:
-        inviter["spins_left"] = int(inviter.get("spins_left", 0)) + 1
-        got_spin = True
-        _log(inviter, "spin", f"كمّلت {need} دعوات موثّقة — خدت لفة زيادة", 0)
-    left = need - (inviter["invites"] % need)
+    got_spin = _invite_credit(inviter, need)
+    left = need - int(inviter.get("invites", 0))
     _persist("invite-counted")
     name = joiner_name or "صاحبك"
     if got_spin:
@@ -1020,13 +1029,8 @@ def _register_invite(inviter_id: str, joiner_id: str, joiner_name: str) -> dict:
     """تسجيل دعوة حقيقية: نفس العداد ونفس العتبة اللي العجلة بتقراهم."""
     inviter = _player_by_id(inviter_id)
     need = max(1, int(settings.get("invites_per_spin") or 3))
-    inviter["invites"] = int(inviter.get("invites", 0)) + 1
-    got_spin = False
-    if inviter["invites"] % need == 0:
-        inviter["spins_left"] = int(inviter.get("spins_left", 0)) + 1
-        got_spin = True
-        _log(inviter, "spin", f"كمّلت {need} دعوات — خدت لفة زيادة", 0)
-    left = need - (inviter["invites"] % need)
+    got_spin = _invite_credit(inviter, need, "موثّقة")
+    left = need - int(inviter.get("invites", 0))
     _persist("invite-join")
     return {"invites": inviter["invites"], "need": need, "left": left, "got_spin": got_spin}
 
@@ -1364,6 +1368,7 @@ def get_state(state=Depends(current_player), uid: str = Depends(current_uid)):
         "segment_colors": [s.get("color") or "" for s in segments],
         "tasks": [_player_task(t, state) for t in tasks],
         "invites_per_spin": settings["invites_per_spin"],
+        "invite_win": state.get("invite_win") or None,
         "min_withdraw": settings["min_withdraw"],
         "messages": messages,
         "channels": _player_channels(),
@@ -1374,6 +1379,14 @@ def get_state(state=Depends(current_player), uid: str = Depends(current_uid)):
         "invite_link": _referral_link(uid),
         "action_buttons": _player_action_buttons(state, uid) if settings.get("action_buttons_live") else [],
     }
+
+
+@app.post("/api/invite/seen")
+def invite_win_seen(state=Depends(current_player)):
+    """اللاعب شاف لحظة «مبروك كسبت لفة» — بعد كده بنشيل العلامة (العداد أصلاً صفر)."""
+    if state.pop("invite_win", None) is not None:
+        _persist("invite-seen")
+    return {"ok": True, "invites": int(state.get("invites", 0))}
 
 
 @app.post("/api/spin")

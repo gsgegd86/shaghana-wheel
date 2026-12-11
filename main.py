@@ -83,6 +83,7 @@ settings = {
     # لو مش متظبّطة في البيئة، بنولّد واحدة عشوائية كل تشغيل.
     "admin_password": os.environ.get("ADMIN_PASSWORD") or __import__("secrets").token_urlsafe(18),
     "invites_per_spin": 3,      # كام دعوة تفتح لفة واحدة
+    "double_max_bonus": 100,    # أقصى زيادة من جايزة الدبل (نقطة) — سقف يحمي اقتصاد النقاط
     "min_withdraw": 20,         # أقل مبلغ للسحب
 }
 
@@ -142,7 +143,7 @@ segments = [
     {"label": "100 نقطة", "kind": "points",  "value": 100, "weight": 12},
     {"label": "10 جنيه",  "kind": "cash",    "value": 10, "weight": 8},
     {"label": "200 نقطة", "kind": "points",  "value": 200, "weight": 8},
-    {"label": "دبل",      "kind": "double",  "value": 10, "weight": 8},
+    {"label": "دبل النقاط", "kind": "double", "value": 100, "weight": 8},
     {"label": "1 جنيه",   "kind": "cash",    "value": 1,  "weight": 8},
 ]
 
@@ -216,9 +217,26 @@ def _snapshot(note: str = "") -> dict:
     }
 
 
+_segments_migrated = False
+
+
+def _migrate_segments() -> bool:
+    """ترقية لمرة واحدة: جايزة الدبل كانت بتدّي 10% بس واسمها «دبل».
+    دلوقتي بقت دبل حقيقي (100%) وبسقف من الإعدادات، فالاسم بقى مطابق للمكسب."""
+    changed = False
+    for seg in segments:
+        if seg.get("kind") == "double" and float(seg.get("value") or 0) <= 20:
+            seg["value"] = 100
+            if str(seg.get("label") or "").strip() in ("دبل", "دبل النقاط"):
+                seg["label"] = "دبل النقاط"
+            changed = True
+    return changed
+
+
 def _apply(data: dict) -> bool:
     """رجوع الحالة من صورة محفوظة (بعد restart أو restore)."""
     global segments, tasks, next_task_id, store_items, redemptions, next_item_id, next_redemption_id, next_withdrawal_id
+    global next_channel_id, _segments_migrated
     if not isinstance(data, dict):
         return False
     for key, value in (data.get("settings") or {}).items():
@@ -226,6 +244,7 @@ def _apply(data: dict) -> bool:
             settings[key] = value
     if isinstance(data.get("segments"), list) and len(data["segments"]) == len(segments):
         segments = data["segments"]
+        _segments_migrated = _migrate_segments()
     for key, value in (data.get("messages") or {}).items():
         if key in messages and isinstance(value, dict):
             messages[key] = {"title": value.get("title", ""), "text": value.get("text", "")}
@@ -354,6 +373,9 @@ def _ensure_ready():
             saved = store.load_state()
             if saved and _apply(saved):
                 print(f"[store] رجعت الحالة المحفوظة ({saved.get('saved_at')})", flush=True)
+                if _segments_migrated:
+                    _persist("migrate-double")
+                    print("[store] ترقية جايزة الدبل لـ 100% بسقف", flush=True)
         except Exception as exc:  # noqa: BLE001
             print(f"[store] فشل التحميل: {exc}", flush=True)
         _loaded = True
@@ -697,7 +719,9 @@ def spin(state=Depends(current_player), x_telegram_init_data: str | None = Heade
         state["points"] += seg["value"]
         _log(state, "points", f"كسبت {seg['label']}", seg["value"])
     elif seg["kind"] == "double":
+        # زيادة بنسبة الجايزة (100% = دبل) بس بسقف من الإعدادات عشان الاقتصاد مايتفجّرش
         bonus = max(10, int(state["points"] * seg["value"] / 100))
+        bonus = min(bonus, int(settings.get("double_max_bonus") or 100))
         state["points"] += bonus
         _log(state, "points", f"{seg['label']} زوّد نقاطك +{bonus}", bonus)
     else:
@@ -1028,12 +1052,14 @@ def admin_config(user=Depends(admin_user)):
 class AdminSettings(BaseModel):
     invites_per_spin: int
     min_withdraw: float
+    double_max_bonus: int = 100
 
 
 @app.post("/api/admin/settings")
 def admin_settings(body: AdminSettings, user=Depends(admin_user)):
     settings["invites_per_spin"] = max(1, body.invites_per_spin)
     settings["min_withdraw"] = max(1, body.min_withdraw)
+    settings["double_max_bonus"] = max(1, body.double_max_bonus)
     _persist("admin-settings")
     return {"ok": True, "settings": {k: v for k, v in settings.items() if k != "admin_password"}}
 

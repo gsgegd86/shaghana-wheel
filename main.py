@@ -25,6 +25,7 @@ import hmac
 import json
 import os
 import random
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -46,11 +47,14 @@ BASE_DIR = Path(__file__).resolve().parent
 # ملفات الواجهة في public/static. على Vercel الـ CDN بيقدّمها على طول،
 # ومحليًا (أو على أي استضافة تانية) السيرفر بيقدّمها من نفس المكان.
 STATIC_DIR = BASE_DIR / "public" / "static"
-ASSETS = {"index.html", "admin.html", "app.js", "admin.js", "style.css", "admin.css"}
+ASSETS = {"index.html", "admin.html", "app.js", "admin.js", "style.css", "admin.css", "tap.mp3", "spin.mp3"}
 
 # توكن البوت بييجي من متغيّر البيئة بس (على Render: Settings → Environment).
 # لو مش موجود، التطبيق بيشتغل بوضع تجريبي بلاعب واحد عشان المعاينة.
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+# عنوان التطبيق اللي أزرار البوت بتفتحه، واسم البوت اللي بيتبني منه لينك الدعوة
+APP_URL = (os.environ.get("PUBLIC_APP_URL") or "https://shaghana-wheel.vercel.app").rstrip("/")
+BOT_USERNAME_FALLBACK = os.environ.get("BOT_USERNAME", "ShaghanaRewardsBot").strip()
 
 # مسار كلمة السر (للتشغيل المحلي بس) لازم يتفعّل صريح بمتغيّر بيئة.
 # في الإنتاج منفعّلوش خالص: الدخول للوحة من تليجرام بس.
@@ -84,6 +88,17 @@ settings = {
     "admin_password": os.environ.get("ADMIN_PASSWORD") or __import__("secrets").token_urlsafe(18),
     "invites_per_spin": 3,      # كام دعوة تفتح لفة واحدة
     "double_max_bonus": 100,    # أقصى زيادة من جايزة الدبل (نقطة) — سقف يحمي اقتصاد النقاط
+    "sound_tap": True,          # صوت الدوسة
+    "sound_spin": True,         # صوت العجلة وهي بتلف
+    "action_buttons_live": False,  # أزرار المكافآت في شاشة اللاعب (مقفولة لحد ما تتظبط)
+    "welcome_text": (
+        "أهلاً بيك في عجلة شغلانة 👋\n\n"
+        "معاك ٥ لفات مجاناً من أول لحظة:\n"
+        "• لف العجلة واكسب جنيه ونقاط\n"
+        "• اعزم أصحابك — كل ٣ دعوات بتفتحلك لفة زيادة\n"
+        "• اجمع نقاطك من المتجر، واسحب فلوسك من المحفظة\n\n"
+        "يلا نبدأ 👇"
+    ),
     "min_withdraw": 20,         # أقل مبلغ للسحب
 }
 
@@ -92,6 +107,7 @@ MESSAGE_KINDS = [
     "win", "points", "double", "nothing", "invite", "no_spins",
     "withdraw_paid", "withdraw_rejected",
     "store_pending", "store_code", "store_delivered", "store_rejected", "store_out",
+    "invite_join", "invite_join_spin", "withdraw_accepted",
 ]
 messages = {
     "win":      {"title": "مبروك", "text": "طلع لك: {prize}"},
@@ -101,12 +117,15 @@ messages = {
     "invite":   {"title": "خدت لفة", "text": "كمّلت دعواتك — لفة زيادة في العجلة"},
     "no_spins": {"title": "مش دلوقتي", "text": "خلصت لفاتك، سجّل دعوات أو خلّص مهمة"},
     "withdraw_paid":     {"title": "تم الدفع", "text": "طلب سحب {amount} جنيه اتدفع. شكرًا ليك."},
-    "withdraw_rejected": {"title": "طلب السحب", "text": "طلب سحب {amount} جنيه ماتوافقش عليه، والمبلغ رجع لرصيدك."},
+    "withdraw_rejected": {"title": "❌ طلب السحب اترفض", "text": "💰 المبلغ: {amount} جنيه\n📱 الطريقة: {method}\n📍 العنوان: {address}\n📝 السبب: {reason}\n✅ المبلغ رجع لرصيدك."},
+    "withdraw_accepted": {"title": "✅ تم قبول طلب السحب", "text": "💰 المبلغ: {amount} جنيه\n📱 الطريقة: {method}\n📍 العنوان: {address}\n📝 طلب سحب {amount} جنيه\n⚠️ {help}"},
     "store_pending":   {"title": "تم الطلب", "text": "طلبك «{item}» اتسجل، و{N} نقطة محفوظة لحد ما يتوافق عليه."},
     "store_code":      {"title": "الكود بتاعك", "text": "كود «{item}»: {code}"},
     "store_delivered": {"title": "تم التسليم", "text": "طلب «{item}» اتسلّم."},
     "store_rejected":  {"title": "طلب مرفوض", "text": "طلب «{item}» ماتوافقش عليه، و{N} نقطة رجعتلك."},
     "store_out":       {"title": "خلص", "text": "«{item}» خلص من المخزن."},
+    "invite_join":     {"title": "دعوة جديدة", "text": "دعوة جديدة! انضم عبر رابطك {name} — فاضل {n} دعوة للفة الجاية."},
+    "invite_join_spin": {"title": "مبروك، لفة زيادة", "text": "دعوة جديدة! انضم عبر رابطك {name} — وكمّلت دعواتك، خدت لفة زيادة 🎉"},
 }
 
 # ---------------------------------------------------------------------------
@@ -126,6 +145,8 @@ next_channel_id = 1
 #   kind = "code"   → codes قائمة أكواد، وكل استبدال بياخد أول كود متستخدمش
 #   kind = "manual" → stock عدد محدود (أو -1 = مفتوح)، والأدمن هو اللي بيجهزه
 store_items: list[dict] = []
+action_buttons: list[dict] = []      # أزرار المكافآت اللي الأدمن بيضيفها
+next_action_id = 1
 redemptions: list[dict] = []
 next_item_id = 1
 next_redemption_id = 1
@@ -214,6 +235,10 @@ def _snapshot(note: str = "") -> dict:
         "next_item_id": next_item_id,
         "next_redemption_id": next_redemption_id,
         "next_withdrawal_id": next_withdrawal_id,
+        "bot": bot_state,
+        "invite_seen": invite_seen,
+        "action_buttons": action_buttons,
+        "next_action_id": next_action_id,
     }
 
 
@@ -236,7 +261,7 @@ def _migrate_segments() -> bool:
 def _apply(data: dict) -> bool:
     """رجوع الحالة من صورة محفوظة (بعد restart أو restore)."""
     global segments, tasks, next_task_id, store_items, redemptions, next_item_id, next_redemption_id, next_withdrawal_id
-    global next_channel_id, _segments_migrated
+    global next_channel_id, _segments_migrated, next_action_id
     if not isinstance(data, dict):
         return False
     # صورة محفوظة من غير لاعبين ولا إعدادات معناها إنها مش سليمة، مش "حالة فاضية"
@@ -275,6 +300,18 @@ def _apply(data: dict) -> bool:
     if isinstance(data.get("redemptions"), list):
         redemptions.clear()
         redemptions.extend(data["redemptions"])
+    if isinstance(data.get("bot"), dict):
+        for k in ("secret", "url", "username"):
+            if isinstance(data["bot"].get(k), str):
+                bot_state[k] = data["bot"][k]
+    if isinstance(data.get("invite_seen"), list):
+        invite_seen[:] = [str(x) for x in data["invite_seen"]][-2000:]
+    if isinstance(data.get("action_buttons"), list):
+        action_buttons[:] = data["action_buttons"]
+    try:
+        next_action_id = int(data.get("next_action_id") or next_action_id)
+    except (TypeError, ValueError):
+        pass
     for key, target in (("next_item_id", "next_item_id"), ("next_redemption_id", "next_redemption_id"),
                         ("next_withdrawal_id", "next_withdrawal_id")):
         try:
@@ -415,6 +452,7 @@ def _ensure_ready():
         _load_state()
     if _state_error:
         return
+    _ensure_bot_setup()
     # بنفكر نعمل نسخة على الأكثر كل ٥ دقايق، عشان كل طلب ميعملش استعلام زيادة
     if now - _last_check < 300:
         return
@@ -526,6 +564,16 @@ def current_player(x_telegram_init_data: str | None = Header(default=None)) -> d
     return players[uid]
 
 
+def current_uid(x_telegram_init_data: str | None = Header(default=None)) -> str:
+    """رقم اللاعب من initData الموثّق (أو اللاعب التجريبي في المعاينة)."""
+    if not BOT_TOKEN:
+        return DEMO_ID
+    user = verify_init_data(x_telegram_init_data or "")
+    if not user or "id" not in user:
+        raise HTTPException(status_code=401, detail="افتح التطبيق من تليجرام")
+    return str(user["id"])
+
+
 def _log(player: dict, kind: str, text: str, amount: float = 0.0):
     """تسجيل عملية في سجل حركة اللاعب (آخر 20 عملية)."""
     player["history"].insert(0, {"kind": kind, "text": text, "amount": amount})
@@ -566,6 +614,136 @@ def _notify_player(user_id: str, text: str) -> bool:
     except Exception as exc:  # noqa: BLE001
         print(f"[notify] فشل الإرسال: {exc}", flush=True)
         return False
+
+
+# ---------------------------------------------------------------------------
+# 1.d) البوت: الترحيب، الويبهوك، والدعوات الحقيقية
+# ---------------------------------------------------------------------------
+# كل حاجة البوت بيعرفها محفوظة مع الحالة، فبتفضل بعد أي restart.
+bot_state = {"secret": "", "url": "", "username": ""}
+invite_seen: list[str] = []       # كل من اتسجلت دعوته مرة واحدة (مفيش عدّ مكرر)
+_bot_setup_done = False
+
+
+def _bot_api(method: str, payload: dict) -> dict | None:
+    """نداء لأي method في Telegram Bot API."""
+    if not BOT_TOKEN:
+        return None
+    try:
+        res = requests.post(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}", json=payload, timeout=15)
+        data = res.json() if res.content else {}
+        if not data.get("ok"):
+            print(f"[bot] {method} رفض: {str(data)[:200]}", flush=True)
+        return data
+    except Exception as exc:  # noqa: BLE001
+        print(f"[bot] {method} فشل: {exc}", flush=True)
+        return None
+
+
+def _bot_username() -> str:
+    return bot_state.get("username") or BOT_USERNAME_FALLBACK
+
+
+def _referral_link(uid: str) -> str:
+    return f"https://t.me/{_bot_username()}?start=inv_{uid}"
+
+
+def _welcome_keyboard() -> dict:
+    """أزرار رسالة الترحيب: التطبيق + قنوات الاشتراك + السحب."""
+    rows = [[{"text": "🎡 افتح العجلة", "web_app": {"url": APP_URL + "/"}}]]
+    for c in forced_channels:
+        link = _channel_link(c["chat"])
+        if link:
+            rows.append([{"text": c.get("title") or c["chat"], "url": link}])
+    rows.append([{"text": "💸 اطلب سحب", "web_app": {"url": APP_URL + "/?view=wallet"}}])
+    return {"inline_keyboard": rows}
+
+
+def _send_welcome(chat_id: str) -> bool:
+    if not BOT_TOKEN:
+        return False
+    data = _bot_api("sendMessage", {
+        "chat_id": chat_id,
+        "text": settings.get("welcome_text") or "",
+        "reply_markup": _welcome_keyboard(),
+        "disable_web_page_preview": True,
+    })
+    return bool(data and data.get("ok"))
+
+
+def _ensure_bot_setup():
+    """بنسجّل الويبهوك مرة واحدة من جوه التطبيق نفسه (التوكن موجود في البيئة)."""
+    global _bot_setup_done
+    if _bot_setup_done or not BOT_TOKEN:
+        return
+    target = f"{APP_URL}/api/telegram/webhook"
+    if bot_state.get("url") == target and bot_state.get("secret"):
+        _bot_setup_done = True
+        return
+    me = _bot_api("getMe", {})
+    if me and me.get("ok"):
+        bot_state["username"] = me["result"].get("username") or bot_state.get("username") or ""
+    secret = bot_state.get("secret") or secrets.token_hex(24)
+    res = _bot_api("setWebhook", {
+        "url": target,
+        "secret_token": secret,
+        "allowed_updates": ["message"],
+    })
+    if res and res.get("ok"):
+        bot_state.update({"url": target, "secret": secret})
+        _persist("bot-webhook")
+        print(f"[bot] الويبهوك اتسجل: {target}", flush=True)
+    _bot_setup_done = True
+
+
+def _player_by_id(uid: str, name: str = "لاعب") -> dict:
+    if uid not in players:
+        players[uid] = new_player(name)
+    return players[uid]
+
+
+def _register_invite(inviter_id: str, joiner_id: str, joiner_name: str) -> dict:
+    """تسجيل دعوة حقيقية: نفس العداد ونفس العتبة اللي العجلة بتقراهم."""
+    inviter = _player_by_id(inviter_id)
+    need = max(1, int(settings.get("invites_per_spin") or 3))
+    inviter["invites"] = int(inviter.get("invites", 0)) + 1
+    got_spin = False
+    if inviter["invites"] % need == 0:
+        inviter["spins_left"] = int(inviter.get("spins_left", 0)) + 1
+        got_spin = True
+        _log(inviter, "spin", f"كمّلت {need} دعوات — خدت لفة زيادة", 0)
+    left = need - (inviter["invites"] % need)
+    _persist("invite-join")
+    return {"invites": inviter["invites"], "need": need, "left": left, "got_spin": got_spin}
+
+
+def _handle_update(update: dict) -> None:
+    """بيرد على /start، وبيسجل الدعوة لو الشخص جاي من لينك دعوة."""
+    msg = update.get("message") or {}
+    text = (msg.get("text") or "").strip()
+    chat = msg.get("chat") or {}
+    frm = msg.get("from") or {}
+    chat_id = chat.get("id")
+    uid = str(frm.get("id") or "")
+    if not chat_id or not uid:
+        return
+    name = frm.get("first_name") or frm.get("username") or "صاحبك"
+    if not text.startswith("/start"):
+        return
+    parts = text.split(maxsplit=1)
+    payload = parts[1].strip() if len(parts) > 1 else ""
+    _send_welcome(str(chat_id))
+    if payload.startswith("inv_"):
+        inviter_id = payload[4:]
+        if inviter_id.isdigit() and inviter_id != uid and uid not in invite_seen:
+            invite_seen.append(uid)
+            del invite_seen[:-2000]
+            info = _register_invite(inviter_id, uid, name)
+            if info["got_spin"]:
+                text_out = _message("invite_join_spin", name=name, n=info["left"])["text"]
+            else:
+                text_out = _message("invite_join", name=name, n=info["left"])["text"]
+            _notify_player(inviter_id, text_out)
 
 
 def _channel_ref(chat: str) -> str:
@@ -730,7 +908,7 @@ def admin_user(
 # 2) طلبات المستخدم
 # ---------------------------------------------------------------------------
 @app.get("/api/state")
-def get_state(state=Depends(current_player)):
+def get_state(state=Depends(current_player), uid: str = Depends(current_uid)):
     state.setdefault("total_earned", state["balance"])
     state.setdefault("withdrawals", [])
     state.setdefault("redemptions", [])
@@ -744,6 +922,10 @@ def get_state(state=Depends(current_player)):
         "messages": messages,
         "channels": _player_channels(),
         "store_count": len([i for i in store_items if i.get("visible", True)]),
+        "sound_tap": bool(settings.get("sound_tap", True)),
+        "sound_spin": bool(settings.get("sound_spin", True)),
+        "invite_link": _referral_link(uid),
+        "action_buttons": _player_action_buttons(state, uid) if settings.get("action_buttons_live") else [],
     }
 
 
@@ -812,19 +994,38 @@ def do_task(task_id: int, state=Depends(current_player)):
     return {"ok": True, "balance": state["balance"], "points": state["points"], "spins_left": state["spins_left"]}
 
 
-@app.post("/api/invite")
-def invite(state=Depends(current_player)):
-    """تسجيل دعوة: كل عدد دعوات معين بيفتح لفة."""
-    state["invites"] += 1
-    need = settings["invites_per_spin"]
-    if need > 0 and state["invites"] % need == 0:
-        state["spins_left"] += 1
-        _log(state, "spin", f"كمّلت {need} دعوات — خدت لفة زيادة", 0)
-        _persist("invite")
-        return {"ok": True, "got_spin": True, "message": _message("invite"),
-                "invites": state["invites"], "spins_left": state["spins_left"]}
-    _persist("invite")
-    return {"ok": True, "got_spin": False, "invites": state["invites"], "spins_left": state["spins_left"]}
+@app.get("/api/invite/link")
+def invite_link(uid: str = Depends(current_uid)):
+    """لينك الدعوة الحقيقي. الدعوة بتتحسب لما حد يدخل من اللينك، مش لما تدوس إنت."""
+    need = max(1, int(settings.get("invites_per_spin") or 3))
+    player = _player_by_id(uid)
+    invites = int(player.get("invites", 0))
+    return {
+        "ok": True,
+        "link": _referral_link(uid),
+        "invites": invites,
+        "need": need,
+        "left": need - (invites % need),
+        "bot": _bot_username(),
+    }
+
+
+@app.post("/api/telegram/webhook")
+async def telegram_webhook(request: Request):
+    """تيليجرام بيبعت هنا أي رسالة للبوت (بس بالسر اللي إحنا حاطينه)."""
+    expected = bot_state.get("secret") or ""
+    got = request.headers.get("x-telegram-bot-api-secret-token", "")
+    if not expected or not hmac.compare_digest(got, expected):
+        raise HTTPException(status_code=403, detail="no")
+    try:
+        update = await request.json()
+    except Exception:  # noqa: BLE001
+        return {"ok": True}
+    try:
+        _handle_update(update)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[bot] فشل معالجة تحديث: {exc}", flush=True)
+    return {"ok": True}
 
 
 def _player_channels() -> list[dict]:
@@ -1095,13 +1296,189 @@ def admin_config(user=Depends(admin_user)):
         "store_items": [_admin_item(i) for i in store_items],
         "redemptions": _all_redemptions(),
         "admin_events": admin_events,
+        "action_buttons": action_buttons,
+        "bot": {"username": _bot_username(), "webhook": bot_state.get("url") or "",
+                "invite_seen": len(invite_seen)},
     }
+
+
+# ---------------------------------------------------------------------------
+# 3.c) أزرار المكافآت اللي الأدمن بيضيفها
+# ---------------------------------------------------------------------------
+# كل زرار: اسم، نوع المكافأة (جنيه/نقاط)، المبلغ، لونه، ترتيبه، ظاهر ولا لأ،
+# وحد الاستخدام. الحد بيتنفّذ على السيرفر بس، عشان العميل مايقدرش يكررها.
+ACTION_LIMITS = ("daily", "once", "none")
+DEFAULT_ACTION_COLOR = "#f5c75a"
+
+
+def _action_limit_text(btn: dict) -> str:
+    mode = btn.get("limit_mode") or "daily"
+    if mode == "once":
+        return "مرة واحدة"
+    if mode == "none":
+        return "من غير حد"
+    return f"{int(btn.get('limit_count') or 1)} في اليوم"
+
+
+def _player_action_buttons(player: dict, uid: str) -> list[dict]:
+    """الأزرار اللي بتظهر للاعب، ومعاها لو يقدر يستخدمها دلوقتي."""
+    today = time.strftime("%Y-%m-%d")
+    claims = player.setdefault("action_claims", {})
+    out = []
+    for btn in sorted(action_buttons, key=lambda b: (b.get("order") or 0, b.get("id") or 0)):
+        if not btn.get("visible", True):
+            continue
+        rec = claims.get(str(btn["id"])) or {"total": 0, "day": "", "day_count": 0}
+        mode = btn.get("limit_mode") or "daily"
+        can = True
+        if mode == "once" and int(rec.get("total", 0)) >= 1:
+            can = False
+        if mode == "daily":
+            used_today = int(rec.get("day_count", 0)) if rec.get("day") == today else 0
+            can = used_today < max(1, int(btn.get("limit_count") or 1))
+        out.append({
+            "id": btn["id"],
+            "label": btn.get("label") or "مكافأة",
+            "kind": btn.get("kind") or "points",
+            "amount": btn.get("amount") or 0,
+            "color": btn.get("color") or DEFAULT_ACTION_COLOR,
+            "can_claim": can,
+            "limit_text": _action_limit_text(btn),
+        })
+    return out
+
+
+class ActionClaim(BaseModel):
+    button_id: int
+
+
+@app.post("/api/action/claim")
+def action_claim(body: ActionClaim, state=Depends(current_player), uid: str = Depends(current_uid)):
+    """استخدام زرار مكافأة. الحد بيتحقق هنا، مش في المتصفح."""
+    if not settings.get("action_buttons_live"):
+        return {"ok": False, "error": "الأزرار دي لسه مش مفعّلة"}
+    btn = next((b for b in action_buttons if int(b.get("id") or 0) == body.button_id), None)
+    if not btn or not btn.get("visible", True):
+        return {"ok": False, "error": "الزرار مش موجود"}
+    today = time.strftime("%Y-%m-%d")
+    rec = state.setdefault("action_claims", {}).setdefault(
+        str(btn["id"]), {"total": 0, "day": "", "day_count": 0})
+    mode = btn.get("limit_mode") or "daily"
+    if mode == "once" and int(rec.get("total", 0)) >= 1:
+        return {"ok": False, "error": "خدت المكافأة دي قبل كده"}
+    if mode == "daily":
+        if rec.get("day") != today:
+            rec["day"] = today
+            rec["day_count"] = 0
+        limit = max(1, int(btn.get("limit_count") or 1))
+        if int(rec.get("day_count", 0)) >= limit:
+            return {"ok": False, "error": "خدت المكافأة دي النهاردة، تعالى بكره"}
+    amount = float(btn.get("amount") or 0)
+    kind = btn.get("kind") or "points"
+    if kind == "cash":
+        state["balance"] = round(float(state.get("balance", 0)) + amount, 2)
+        state["total_earned"] = round(float(state.get("total_earned", 0)) + amount, 2)
+        _log(state, "win", f"مكافأة «{btn.get('label')}»", amount)
+    else:
+        state["points"] = int(state.get("points", 0)) + int(amount)
+        _log(state, "points", f"مكافأة «{btn.get('label')}»", amount)
+    rec["total"] = int(rec.get("total", 0)) + 1
+    if rec.get("day") == today:
+        rec["day_count"] = int(rec.get("day_count", 0)) + 1
+    else:
+        rec["day"] = today
+        rec["day_count"] = 1
+    _persist("action-claim")
+    return {
+        "ok": True,
+        "kind": kind,
+        "amount": amount,
+        "balance": state.get("balance"),
+        "points": state.get("points"),
+        "buttons": _player_action_buttons(state, uid),
+    }
+
+
+class ActionButtonIn(BaseModel):
+    label: str
+    kind: Literal["cash", "points"] = "points"
+    amount: float = 1
+    color: str = DEFAULT_ACTION_COLOR
+    order: int = 0
+    visible: bool = True
+    limit_mode: Literal["daily", "once", "none"] = "daily"
+    limit_count: int = 1
+
+
+@app.post("/api/admin/action-buttons")
+def admin_action_button_add(body: ActionButtonIn, user=Depends(admin_user)):
+    global next_action_id
+    if body.kind not in ("cash", "points"):
+        return {"ok": False, "error": "نوع المكافأة مش معروف"}
+    btn = {
+        "id": next_action_id,
+        "label": body.label.strip() or "مكافأة",
+        "kind": body.kind,
+        "amount": max(0, float(body.amount)),
+        "color": (body.color or DEFAULT_ACTION_COLOR).strip(),
+        "order": int(body.order),
+        "visible": bool(body.visible),
+        "limit_mode": body.limit_mode if body.limit_mode in ACTION_LIMITS else "daily",
+        "limit_count": max(1, int(body.limit_count)),
+    }
+    action_buttons.append(btn)
+    next_action_id += 1
+    _persist("admin-action-add")
+    return {"ok": True, "button": btn, "action_buttons": action_buttons}
+
+
+class ActionButtonUpdate(ActionButtonIn):
+    id: int
+
+
+@app.post("/api/admin/action-buttons/update")
+def admin_action_button_update(body: ActionButtonUpdate, user=Depends(admin_user)):
+    btn = next((b for b in action_buttons if int(b.get("id") or 0) == body.id), None)
+    if not btn:
+        return {"ok": False, "error": "الزرار مش موجود"}
+    btn.update({
+        "label": body.label.strip() or btn.get("label"),
+        "kind": body.kind if body.kind in ("cash", "points") else btn.get("kind"),
+        "amount": max(0, float(body.amount)),
+        "color": (body.color or btn.get("color") or DEFAULT_ACTION_COLOR).strip(),
+        "order": int(body.order),
+        "visible": bool(body.visible),
+        "limit_mode": body.limit_mode if body.limit_mode in ACTION_LIMITS else btn.get("limit_mode"),
+        "limit_count": max(1, int(body.limit_count)),
+    })
+    _persist("admin-action-update")
+    return {"ok": True, "button": btn, "action_buttons": action_buttons}
+
+
+class ActionButtonId(BaseModel):
+    id: int
+
+
+@app.post("/api/admin/action-buttons/delete")
+def admin_action_button_delete(body: ActionButtonId, user=Depends(admin_user)):
+    before = len(action_buttons)
+    action_buttons[:] = [b for b in action_buttons if int(b.get("id") or 0) != body.id]
+    if len(action_buttons) == before:
+        return {"ok": False, "error": "الزرار مش موجود"}
+    for p in players.values():
+        (p.get("action_claims") or {}).pop(str(body.id), None)
+    _persist("admin-action-delete")
+    return {"ok": True, "action_buttons": action_buttons}
 
 
 class AdminSettings(BaseModel):
     invites_per_spin: int
     min_withdraw: float
     double_max_bonus: int = 100
+    sound_tap: bool = True
+    sound_spin: bool = True
+    action_buttons_live: bool = False
+    welcome_text: str = ""
 
 
 @app.post("/api/admin/settings")
@@ -1109,6 +1486,11 @@ def admin_settings(body: AdminSettings, user=Depends(admin_user)):
     settings["invites_per_spin"] = max(1, body.invites_per_spin)
     settings["min_withdraw"] = max(1, body.min_withdraw)
     settings["double_max_bonus"] = max(1, body.double_max_bonus)
+    settings["sound_tap"] = bool(body.sound_tap)
+    settings["sound_spin"] = bool(body.sound_spin)
+    settings["action_buttons_live"] = bool(body.action_buttons_live)
+    if body.welcome_text.strip():
+        settings["welcome_text"] = body.welcome_text.strip()
     _persist("admin-settings")
     return {"ok": True, "settings": {k: v for k, v in settings.items() if k != "admin_password"}}
 
@@ -1212,6 +1594,21 @@ def admin_channel_gate(body: GateIn, user=Depends(admin_user)):
 # ---------------------------------------------------------------------------
 class WithdrawDecision(BaseModel):
     action: Literal["approve", "paid", "reject"] = "approve"
+    reason: str = ""          # سبب الرفض اللي بيكتبه الأدمن
+
+
+def _withdraw_message(kind: str, w: dict, reason: str = "") -> dict:
+    """رسالة السحب من بيانات الطلب نفسه، مش من نص ثابت."""
+    amount = f"{float(w.get('amount') or 0):.2f}"
+    return _message(
+        kind,
+        amount=amount,
+        method=w.get("method") or "-",
+        address=w.get("phone") or "-",
+        reason=reason or "مفيش سبب مكتوب",
+        # قسم الشكاوى لسه مش موجود، فبنقول له يكلم الأدمن بدل ما نحيله لحاجة مش موجودة
+        help="لو حصلت أي مشكلة في السحب، كلم الأدمن.",
+    )
 
 
 @app.post("/api/admin/withdrawals/{wid}/decision")
@@ -1225,15 +1622,19 @@ def admin_withdraw_decision(wid: int, body: WithdrawDecision, user=Depends(admin
                 return {"ok": False, "error": "الطلب ده اتقفل خلاص"}
             if body.action == "approve":
                 w["status"] = "approved"
+                m = _withdraw_message("withdraw_accepted", w)
+                _notify_player(pid, f"{m['title']}\n{m['text']}")
             elif body.action == "paid":
                 w["status"] = "paid"
             elif body.action == "reject":
                 w["status"] = "rejected"
                 player["balance"] = round(player["balance"] + w["amount"], 2)
                 _log(player, "withdraw", f"طلب سحب {w['amount']:g} جنيه اترفض — رجع للرصيد", w["amount"])
-                m = _message("withdraw_rejected", amount=f"{w['amount']:g}")
+                m = _withdraw_message("withdraw_rejected", w, reason=(body.reason or "").strip())
                 _notify_player(pid, f"{m['title']}\n{m['text']}")
             w["decided_at"] = time.strftime("%Y-%m-%d %H:%M")
+            if body.reason:
+                w["reason"] = body.reason.strip()
             if body.action == "paid":
                 m = _message("withdraw_paid", amount=f"{w['amount']:g}")
                 _notify_player(pid, f"{m['title']}\n{m['text']}")

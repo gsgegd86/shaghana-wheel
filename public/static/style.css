@@ -484,3 +484,14 @@ body{
 .task-actions{display:flex;gap:6px;flex:0 0 auto}
 .task-actions .ghost-btn{padding:8px 10px;font-size:12px}
 .task-note{display:block;font-size:11.5px;color:#ffb4a2;margin-top:2px}
+
+/* العداد لما يكمّل: البار يتملى بوميض دهبي */
+.progress i.is-full{
+  background:linear-gradient(90deg,var(--gold),#ffe9b0);
+  box-shadow:0 0 12px rgba(245,199,90,.55);
+  transition:width .35s ease, background .25s ease;
+}
+
+/* لحظة الاحتفال بالدعوات */
+.invites-card.is-celebrating{border-color:rgba(245,199,90,.45);box-shadow:0 0 0 1px rgba(245,199,90,.25),0 10px 30px rgba(245,199,90,.12)}
+.invites-card.is-celebrating .invites-count{color:var(--gold);font-weight:800}

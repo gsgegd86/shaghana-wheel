@@ -116,12 +116,39 @@ function render() {
         .join("")
     : `<li><span class="t-meta">مفيش مهام — ضيف واحدة من تحت</span></li>`;
 
+  const chans = config.channels || [];
+  $("channelGate").checked = !!(config.channel_gate && config.channel_gate.enabled);
+  const chList = $("channelsList");
+  chList.innerHTML = chans.length
+    ? chans
+        .map((c) => {
+          const verified = (c.kind || "verified") !== "open";
+          return `<li>
+            <div>
+              <span class="t-title">${c.title || c.chat}</span>
+              <span class="t-meta">${c.chat} · <b class="${verified ? "k-verified" : "k-open"}">${verified ? "موثّقة" : "مفتوحة"}</b></span>
+            </div>
+            <button type="button" class="del-btn" data-delch="${c.id}">حذف</button>
+          </li>`;
+        })
+        .join("")
+    : `<li><span class="t-meta">مفيش قنوات — ضيف واحدة من تحت</span></li>`;
+
+  chList.querySelectorAll("[data-delch]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api(`/api/admin/channels/${b.dataset.delch}`, { method: "DELETE" });
+      await load();
+    })
+  );
+
   tasks.querySelectorAll("[data-del]").forEach((b) =>
     b.addEventListener("click", async () => {
       await api(`/api/admin/tasks/${b.dataset.del}`, { method: "DELETE" });
       await load();
     })
   );
+
+  renderExtras();
 }
 
 function recalcPercents() {
@@ -244,6 +271,44 @@ document.querySelectorAll("#rewardChips .chip").forEach((c) =>
   })
 );
 
+$("channelGate").addEventListener("change", async (e) => {
+  const msg = $("channelMsg");
+  try {
+    await api("/api/admin/channel-gate", {
+      method: "POST",
+      body: JSON.stringify({ enabled: e.target.checked }),
+    });
+    msg.className = "form-msg ok";
+    msg.textContent = e.target.checked ? "شرط الاشتراك اتفعّل ✅" : "شرط الاشتراك اتقفل";
+  } catch (err) {
+    msg.className = "form-msg err";
+    msg.textContent = err.message;
+    await load();
+  }
+});
+
+$("channelForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("channelMsg");
+  try {
+    await api("/api/admin/channels", {
+      method: "POST",
+      body: JSON.stringify({
+        chat: $("channelChat").value,
+        title: $("channelTitle").value,
+      }),
+    });
+    $("channelChat").value = "";
+    $("channelTitle").value = "";
+    msg.className = "form-msg ok";
+    msg.textContent = "القناة اتضافت ✅";
+    await load();
+  } catch (err) {
+    msg.className = "form-msg err";
+    msg.textContent = err.message;
+  }
+});
+
 $("taskForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("taskMsg");
@@ -271,4 +336,206 @@ $("taskForm").addEventListener("submit", async (e) => {
 $("resetBtn").addEventListener("click", async () => {
   await api("/api/admin/reset", { method: "POST" });
   await load();
+});
+
+
+/* ============================================================
+   الجزء الجديد: طلبات السحب + المتجر
+   ============================================================ */
+const STATUS_TEXT = {
+  pending: "مستني الموافقة",
+  approved: "اتوافق عليه",
+  paid: "اتدفع",
+  delivered: "اتسلّم",
+  rejected: "مرفوض",
+};
+
+function renderExtras() {
+  /* ---- طلبات السحب ---- */
+  const wl = $("withdrawalsList");
+  const rows = config.withdrawals || [];
+  wl.innerHTML = rows.length
+    ? rows
+        .map(
+          (w) => `<li>
+            <div>
+              <span class="t-title">${w.amount} جنيه · ${w.method}</span>
+              <span class="t-meta">${w.user_name || w.user_id} · ${w.phone || "—"} · ${w.at} · <span class="status st-${w.status}">${STATUS_TEXT[w.status] || w.status}</span></span>
+            </div>
+            <div class="row-actions">
+              ${w.status === "pending" ? `<button type="button" class="mini-btn" data-wact="approve" data-wid="${w.id}">موافقة</button>` : ""}
+              ${w.status !== "paid" && w.status !== "rejected" ? `<button type="button" class="mini-btn ok" data-wact="paid" data-wid="${w.id}">اتدفع</button>` : ""}
+              ${w.status !== "paid" && w.status !== "rejected" ? `<button type="button" class="mini-btn no" data-wact="reject" data-wid="${w.id}">رفض</button>` : ""}
+            </div>
+          </li>`
+        )
+        .join("")
+    : `<li><span class="t-meta">مفيش طلبات سحب</span></li>`;
+
+  wl.querySelectorAll("[data-wact]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const msg = $("withdrawalsMsg");
+      try {
+        await api(`/api/admin/withdrawals/${b.dataset.wid}/decision`, {
+          method: "POST",
+          body: JSON.stringify({ action: b.dataset.wact }),
+        });
+        msg.className = "form-msg ok";
+        msg.textContent = "اتسجل القرار ✅";
+        await load();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+    })
+  );
+
+  /* ---- عناصر المتجر ---- */
+  const il = $("itemsList");
+  const items = config.store_items || [];
+  il.innerHTML = items.length
+    ? items
+        .map((it) => {
+          const left = it.codes_total ? `${it.codes_left} كود فاضل من ${it.codes_total}` : (it.stock >= 0 ? `مخزون ${it.stock}` : "مخزون مفتوح");
+          return `<li>
+            <div>
+              <span class="t-title">${it.title} ${it.visible ? "" : "· مخفي"}</span>
+              <span class="t-meta">${it.price} نقطة · ${it.kind === "code" ? "أكواد" : "يدوي"} · ${left}</span>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="mini-btn" data-toggle="${it.id}" data-vis="${it.visible ? "0" : "1"}">${it.visible ? "إخفاء" : "إظهار"}</button>
+              <button type="button" class="mini-btn no" data-delitem="${it.id}">حذف</button>
+            </div>
+          </li>`;
+        })
+        .join("")
+    : `<li><span class="t-meta">مفيش عناصر — ضيف واحد من تحت</span></li>`;
+
+  il.querySelectorAll("[data-delitem]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api(`/api/admin/store/items/${b.dataset.delitem}`, { method: "DELETE" });
+      await load();
+    })
+  );
+  il.querySelectorAll("[data-toggle]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api(`/api/admin/store/items/${b.dataset.toggle}`, {
+        method: "PATCH",
+        body: JSON.stringify({ visible: b.dataset.vis === "1" }),
+      });
+      await load();
+    })
+  );
+
+  /* ---- طلبات الاستبدال ---- */
+  const rl = $("redemptionsList");
+  const reds = config.redemptions || [];
+  rl.innerHTML = reds.length
+    ? reds
+        .map(
+          (r) => `<li>
+            <div>
+              <span class="t-title">${r.item_title} · ${r.points} نقطة</span>
+              <span class="t-meta">${r.user_name || r.user_id} · ${r.at} · <span class="status st-${r.status}">${STATUS_TEXT[r.status] || r.status}</span></span>
+            </div>
+            <div class="row-actions">
+              ${r.status === "pending" ? `<button type="button" class="mini-btn" data-ract="approve" data-rid="${r.id}">موافقة</button>` : ""}
+              ${r.status !== "delivered" && r.status !== "rejected" ? `<button type="button" class="mini-btn ok" data-ract="deliver" data-rid="${r.id}">اتسلّم</button>` : ""}
+              ${r.status !== "delivered" && r.status !== "rejected" ? `<button type="button" class="mini-btn no" data-ract="reject" data-rid="${r.id}">رفض</button>` : ""}
+            </div>
+          </li>`
+        )
+        .join("")
+    : `<li><span class="t-meta">مفيش طلبات استبدال</span></li>`;
+
+  rl.querySelectorAll("[data-ract]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const msg = $("redemptionsMsg");
+      try {
+        await api(`/api/admin/store/redemptions/${b.dataset.rid}/decision`, {
+          method: "POST",
+          body: JSON.stringify({ action: b.dataset.ract }),
+        });
+        msg.className = "form-msg ok";
+        msg.textContent = "اتسجل القرار ✅";
+        await load();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+    })
+  );
+}
+
+/* ---- نوع القناة الجديدة ---- */
+let newChannelKind = "verified";
+document.querySelectorAll("#channelKindChips .chip").forEach((c) =>
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#channelKindChips .chip").forEach((x) => x.classList.remove("is-on"));
+    c.classList.add("is-on");
+    newChannelKind = c.dataset.kind;
+  })
+);
+
+/* ---- نوع العنصر الجديد ---- */
+let newItemKind = "manual";
+let itemImageData = "";
+document.querySelectorAll("#itemKindChips .chip").forEach((c) =>
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#itemKindChips .chip").forEach((x) => x.classList.remove("is-on"));
+    c.classList.add("is-on");
+    newItemKind = c.dataset.ikind;
+    $("codesField").hidden = newItemKind !== "code";
+  })
+);
+
+/* ---- صورة العنصر: بتصغّر في المتصفح قبل ما تتخزن ---- */
+$("itemImage").addEventListener("change", (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) { itemImageData = ""; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 700;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      itemImageData = canvas.toDataURL("image/jpeg", 0.72);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+$("itemForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("itemMsg");
+  try {
+    await api("/api/admin/store/items", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("itemTitle").value,
+        desc: $("itemDesc").value,
+        image: itemImageData,
+        price: parseInt($("itemPrice").value, 10) || 100,
+        kind: newItemKind,
+        stock: parseInt($("itemStock").value, 10),
+        codes: $("itemCodes").value,
+      }),
+    });
+    $("itemTitle").value = "";
+    $("itemDesc").value = "";
+    $("itemCodes").value = "";
+    $("itemImage").value = "";
+    itemImageData = "";
+    msg.className = "form-msg ok";
+    msg.textContent = "العنصر اتضاف ✅";
+    await load();
+  } catch (err) {
+    msg.className = "form-msg err";
+    msg.textContent = err.message;
+  }
 });

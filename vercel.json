@@ -1,6 +1,10 @@
 {
   "functions": {
-    "api/index.py": { "memory": 512, "maxDuration": 10 }
+    "api/index.py": {
+      "memory": 512,
+      "maxDuration": 10,
+      "includeFiles": "public/static/**"
+    }
   },
   "rewrites": [
     { "source": "/(.*)", "destination": "/api/index.py" }

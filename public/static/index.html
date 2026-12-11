@@ -24,14 +24,22 @@
 
     <!-- ============ 1) العجلة ============ -->
     <section class="view is-active" id="view-wheel">
-      <div class="balance-card">
-        <div class="balance-label">رصيدك الحالي</div>
-        <div class="balance-value"><span id="balance">0.00</span> <span class="cur">جنيه</span></div>
-        <div class="balance-meta">
-          <span class="pill"><b id="points">0</b> نقطة</span>
-          <span class="pill"><b id="spins">0</b> لفة متبقية</span>
+      <div class="stat-row">
+        <div class="stat-box">
+          <span>إجمالي اللي كسبته</span>
+          <b><span id="totalEarned">0.00</span> <small>جنيه</small></b>
+        </div>
+        <div class="stat-box">
+          <span>لفات متاحة</span>
+          <b id="spins">0</b>
+        </div>
+        <div class="stat-box">
+          <span>الرصيد</span>
+          <b><span id="balance">0.00</span> <small>جنيه</small></b>
         </div>
       </div>
+
+      <div class="points-line">نقاطك: <b id="points">0</b> نقطة</div>
 
       <div class="wheel-stage">
         <div class="wheel-glow"></div>
@@ -40,6 +48,11 @@
           <svg id="wheel" viewBox="0 0 320 320" aria-label="عجلة المكافآت"></svg>
         </div>
         <button class="spin-btn" id="spinBtn" type="button">لف</button>
+      </div>
+
+      <div class="card channels-card" id="channelsCard" hidden>
+        <b class="channels-title">قنوات لازم تشترك فيها</b>
+        <ul class="channels-list" id="playerChannels"></ul>
       </div>
 
       <div class="card invites-card">
@@ -62,12 +75,22 @@
       <p class="hint">المهام بتتجدد، وكل مهمة بتدّي مكافأتها مرة واحدة.</p>
     </section>
 
-    <!-- ============ 3) المحفظة / السحب ============ -->
+    <!-- ============ 3) المتجر ============ -->
+    <section class="view" id="view-store">
+      <h2 class="view-title">المتجر</h2>
+      <p class="view-sub">حوّل نقاطك لحاجة تستفيد بيها.</p>
+      <div class="store-points">نقاطك: <b id="storePoints">0</b></div>
+      <ul class="store-grid" id="storeList"></ul>
+      <h3 class="mini-title">طلباتي</h3>
+      <ul class="history" id="myRedemptions"></ul>
+    </section>
+
+    <!-- ============ 4) المحفظة / السحب ============ -->
     <section class="view" id="view-wallet">
       <div class="wallet-head">
         <div class="balance-label">المتاح للسحب</div>
         <div class="balance-value big"><span id="balanceWallet">0.00</span> <span class="cur">جنيه</span></div>
-        <div class="wallet-note">أقل مبلغ للسحب 20 جنيه</div>
+        <div class="wallet-note">أقل مبلغ للسحب <span id="minWithdrawNote">20</span> جنيه</div>
       </div>
 
       <form class="card withdraw-form" id="withdrawForm">
@@ -91,13 +114,17 @@
 
         <button type="submit" class="primary-btn">اطلب سحب</button>
         <p class="form-msg" id="withdrawMsg"></p>
+        <p class="hint">الطلب بيتوافق عليه الأدمن ويدفعك بره التطبيق، وبعدها بيتعلّم إنه اتدفع.</p>
       </form>
+
+      <h3 class="mini-title">طلبات السحب</h3>
+      <ul class="history" id="withdrawList"></ul>
 
       <h3 class="mini-title">آخر الحركات</h3>
       <ul class="history" id="history"></ul>
     </section>
 
-    <!-- ============ 4) حسابي ============ -->
+    <!-- ============ 5) حسابي ============ -->
     <section class="view" id="view-account">
       <div class="card profile">
         <div class="avatar">ع</div>
@@ -109,6 +136,7 @@
 
       <ul class="rows card">
         <li><span>الرصيد</span><b><span id="balanceAccount">0.00</span> جنيه</b></li>
+        <li><span>إجمالي اللي كسبته</span><b><span id="earnedAccount">0.00</span> جنيه</b></li>
         <li><span>النقاط</span><b id="pointsAccount">0</b></li>
         <li><span>اللفات المتبقية النهاردة</span><b id="spinsAccount">0</b></li>
         <li><span>اللغة</span><b>العربية</b></li>
@@ -130,6 +158,10 @@
     <button type="button" class="tab" data-view="tasks">
       <svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="16" rx="3"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4"/></svg>
       <span>المهام</span>
+    </button>
+    <button type="button" class="tab" data-view="store">
+      <svg viewBox="0 0 24 24"><path d="M4.5 9.5h15l-1.2 9a2 2 0 0 1-2 1.7H7.7a2 2 0 0 1-2-1.7z"/><path d="M8.5 9.5V7a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+      <span>المتجر</span>
     </button>
     <button type="button" class="tab" data-view="wallet">
       <svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="3"/><path d="M3.5 10.5h17"/><circle cx="16.5" cy="14.5" r="1.3" class="fill"/></svg>

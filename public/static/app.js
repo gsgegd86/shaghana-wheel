@@ -460,8 +460,22 @@ async function loadState() {
   const res = await api("/api/state");
   const data = await res.json();
   state = { ...state, ...data };
+  if (data.banned) {
+    showBan(data.reason || "");
+    return;
+  }
   buildWheel(data.segments, data.segment_kinds, data.segment_colors);
   render();
+}
+
+function showBan(reason) {
+  const scr = $("banScreen");
+  if (!scr) return;
+  $("banReason").textContent = reason || "من غير سبب مكتوب.";
+  scr.classList.add("is-open");
+  document.body.classList.add("is-banned");
+  const gate = $("gateScreen");
+  if (gate) gate.classList.remove("is-open");
 }
 
 function botLink() {

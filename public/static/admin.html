@@ -118,6 +118,82 @@
       <p class="form-msg" id="taskMsg"></p>
     </form>
 
+    <h2 class="admin-h">قنوات الاشتراك الإجباري</h2>
+    <div class="card admin-block">
+      <label class="switch-row">
+        <input type="checkbox" id="channelGate" />
+        <span>اللاعب لازم يشترك في القنوات دي قبل ما يلف</span>
+      </label>
+      <p class="hint">مهم: البوت لازم يكون <b>أدمن</b> في كل قناة من دي، وإلا تليجرام مش هيسمح بالتحقق من الاشتراك.</p>
+      <ul class="admin-tasks" id="channelsList"></ul>
+      <form id="channelForm" class="channel-form">
+        <input id="channelChat" type="text" placeholder="@اسم القناة أو رقمها (-100…)" />
+        <input id="channelTitle" type="text" placeholder="اسم يظهر للاعب (اختياري)" />
+        <div class="field">
+          <span>نوع القناة</span>
+          <div class="chips" id="channelKindChips">
+            <button type="button" class="chip is-on" data-kind="verified">موثّقة (البوت أدمن ويتحقق)</button>
+            <button type="button" class="chip" data-kind="open">مفتوحة (من غير تحقق)</button>
+          </div>
+        </div>
+        <p class="hint" id="channelKindHint">الموثّقة: البوت لازم يكون أدمن في القناة، واللاعب مايقرش يلف قبل ما يشترك. المفتوحة: بنعرض بس لينك اشتراك، ومفيش أي تحقق.</p>
+        <button class="primary-btn" type="submit">أضف القناة</button>
+      </form>
+      <p class="form-msg" id="channelMsg"></p>
+    </div>
+
+    <!-- طلبات السحب -->
+    <h2 class="admin-h">طلبات السحب</h2>
+    <p class="view-sub">الدفع بيحصل بره التطبيق. هنا بتوافق، وبعد ما تدفع بتعلّم الطلب «اتدفع».</p>
+    <ul class="admin-tasks" id="withdrawalsList"></ul>
+    <p class="form-msg" id="withdrawalsMsg"></p>
+
+    <!-- المتجر -->
+    <h2 class="admin-h">المتجر</h2>
+    <ul class="admin-tasks" id="itemsList"></ul>
+
+    <form class="card admin-block" id="itemForm">
+      <label class="field">
+        <span>اسم العنصر</span>
+        <input id="itemTitle" type="text" placeholder="مثال: كارت شحن 50 جنيه" />
+      </label>
+      <label class="field">
+        <span>وصف قصير (اختياري)</span>
+        <input id="itemDesc" type="text" placeholder="كود يتستخدم مرة واحدة" />
+      </label>
+      <div class="two-cols">
+        <label class="field">
+          <span>السعر بالنقاط</span>
+          <input id="itemPrice" type="number" min="1" step="1" value="100" inputmode="numeric" />
+        </label>
+        <label class="field">
+          <span>المخزون (لليدوي)</span>
+          <input id="itemStock" type="number" min="-1" step="1" value="-1" inputmode="numeric" />
+        </label>
+      </div>
+      <div class="field">
+        <span>نوع العنصر</span>
+        <div class="chips" id="itemKindChips">
+          <button type="button" class="chip is-on" data-ikind="manual">يدوي (أنت بتجهزه)</button>
+          <button type="button" class="chip" data-ikind="code">أكواد جاهزة</button>
+        </div>
+      </div>
+      <label class="field">
+        <span>صورة (اختياري) — بتتصغّر وتتخزن لوحدها في قاعدة البيانات</span>
+        <input id="itemImage" type="file" accept="image/*" />
+      </label>
+      <div class="field" id="codesField" hidden>
+        <span>الأكواد — كود في كل سطر</span>
+        <textarea id="itemCodes" rows="4" placeholder="CODE-1&#10;CODE-2"></textarea>
+      </div>
+      <button class="primary-btn" type="submit">أضف العنصر</button>
+      <p class="form-msg" id="itemMsg"></p>
+    </form>
+
+    <h2 class="admin-h">طلبات الاستبدال</h2>
+    <ul class="admin-tasks" id="redemptionsList"></ul>
+    <p class="form-msg" id="redemptionsMsg"></p>
+
     <h2 class="admin-h">اللاعبين</h2>
     <ul class="admin-tasks" id="playersList"></ul>
 

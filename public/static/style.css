@@ -3,14 +3,133 @@
 :root{
   --bg:#0b0a10;
   --bg-2:#14111c;
+  --bg-3:#0e0c14;
   --card:rgba(255,255,255,.055);
-  --card-line:rgba(245,199,90,.16);
+  --card-line:var(--gold-16);
   --gold:#f5c75a;
   --gold-2:#d99b2b;
   --ink:#f6f1e6;
   --muted:#9d95a8;
   --ok:#4fd18b;
+  --gold-04:var(--gold-04);
+  --gold-5:var(--gold-5);
+  --gold-6:var(--gold-6);
+  --gold-10:var(--gold-10);
+  --gold-12:var(--gold-12);
+  --gold-13:var(--gold-13);
+  --gold-14:var(--gold-14);
+  --gold-15:var(--gold-15);
+  --gold-16:var(--gold-16);
+  --gold-18:var(--gold-18);
+  --gold-20:var(--gold-20);
+  --gold-22:var(--gold-22);
+  --gold-25:var(--gold-25);
+  --gold-28:var(--gold-28);
+  --gold-30:var(--gold-30);
+  --gold-35:var(--gold-35);
+  --gold-45:var(--gold-45);
+  --gold-55:var(--gold-55);
+  --glow-1:var(--gold-20);
+  --glow-2:rgba(150,80,255,.14);
   --shadow:0 18px 40px rgba(0,0,0,.45);
+}
+
+/* الثيمات: الأدمن بيختار واحد وبيتطبق على كل اللاعبين */
+body[data-theme="green"]{
+  --gold-04:rgba(53,208,138,.04);
+  --gold-5:rgba(53,208,138,.5);
+  --gold-6:rgba(53,208,138,.6);
+  --gold-10:rgba(53,208,138,.10);
+  --gold-12:rgba(53,208,138,.12);
+  --gold-13:rgba(53,208,138,.13);
+  --gold-14:rgba(53,208,138,.14);
+  --gold-15:rgba(53,208,138,.15);
+  --gold-16:rgba(53,208,138,.16);
+  --gold-18:rgba(53,208,138,.18);
+  --gold-20:rgba(53,208,138,.20);
+  --gold-22:rgba(53,208,138,.22);
+  --gold-25:rgba(53,208,138,.25);
+  --gold-28:rgba(53,208,138,.28);
+  --gold-30:rgba(53,208,138,.30);
+  --gold-35:rgba(53,208,138,.35);
+  --gold-45:rgba(53,208,138,.45);
+  --gold-55:rgba(53,208,138,.55);
+  --bg:#06110d; --bg-2:#0b1c15; --bg-3:#08150f;
+  --card:rgba(255,255,255,.055); --card-line:rgba(53,208,138,.20);
+  --gold:#35d08a; --gold-2:#1f9d5a; --ink:#eafaf1; --muted:#8fb3a3;
+  --glow-1:rgba(53,208,138,.20); --glow-2:rgba(20,120,90,.16);
+}
+body[data-theme="blue"]{
+  --gold-04:rgba(77,155,255,.04);
+  --gold-5:rgba(77,155,255,.5);
+  --gold-6:rgba(77,155,255,.6);
+  --gold-10:rgba(77,155,255,.10);
+  --gold-12:rgba(77,155,255,.12);
+  --gold-13:rgba(77,155,255,.13);
+  --gold-14:rgba(77,155,255,.14);
+  --gold-15:rgba(77,155,255,.15);
+  --gold-16:rgba(77,155,255,.16);
+  --gold-18:rgba(77,155,255,.18);
+  --gold-20:rgba(77,155,255,.20);
+  --gold-22:rgba(77,155,255,.22);
+  --gold-25:rgba(77,155,255,.25);
+  --gold-28:rgba(77,155,255,.28);
+  --gold-30:rgba(77,155,255,.30);
+  --gold-35:rgba(77,155,255,.35);
+  --gold-45:rgba(77,155,255,.45);
+  --gold-55:rgba(77,155,255,.55);
+  --bg:#070c18; --bg-2:#0c1426; --bg-3:#0a1020;
+  --card:rgba(255,255,255,.055); --card-line:rgba(77,155,255,.20);
+  --gold:#4d9bff; --gold-2:#2f6fe0; --ink:#eaf2ff; --muted:#8fa3c4;
+  --glow-1:rgba(77,155,255,.20); --glow-2:rgba(60,40,160,.16);
+}
+body[data-theme="purple"]{
+  --gold-04:rgba(180,124,255,.04);
+  --gold-5:rgba(180,124,255,.5);
+  --gold-6:rgba(180,124,255,.6);
+  --gold-10:rgba(180,124,255,.10);
+  --gold-12:rgba(180,124,255,.12);
+  --gold-13:rgba(180,124,255,.13);
+  --gold-14:rgba(180,124,255,.14);
+  --gold-15:rgba(180,124,255,.15);
+  --gold-16:rgba(180,124,255,.16);
+  --gold-18:rgba(180,124,255,.18);
+  --gold-20:rgba(180,124,255,.20);
+  --gold-22:rgba(180,124,255,.22);
+  --gold-25:rgba(180,124,255,.25);
+  --gold-28:rgba(180,124,255,.28);
+  --gold-30:rgba(180,124,255,.30);
+  --gold-35:rgba(180,124,255,.35);
+  --gold-45:rgba(180,124,255,.45);
+  --gold-55:rgba(180,124,255,.55);
+  --bg:#0c0716; --bg-2:#150e26; --bg-3:#110a1e;
+  --card:rgba(255,255,255,.055); --card-line:rgba(180,124,255,.22);
+  --gold:#b47cff; --gold-2:#7a5ae0; --ink:#f3ecff; --muted:#a596c4;
+  --glow-1:rgba(180,124,255,.20); --glow-2:rgba(90,40,160,.18);
+}
+body[data-theme="red"]{
+  --gold-04:rgba(255,107,107,.04);
+  --gold-5:rgba(255,107,107,.5);
+  --gold-6:rgba(255,107,107,.6);
+  --gold-10:rgba(255,107,107,.10);
+  --gold-12:rgba(255,107,107,.12);
+  --gold-13:rgba(255,107,107,.13);
+  --gold-14:rgba(255,107,107,.14);
+  --gold-15:rgba(255,107,107,.15);
+  --gold-16:rgba(255,107,107,.16);
+  --gold-18:rgba(255,107,107,.18);
+  --gold-20:rgba(255,107,107,.20);
+  --gold-22:rgba(255,107,107,.22);
+  --gold-25:rgba(255,107,107,.25);
+  --gold-28:rgba(255,107,107,.28);
+  --gold-30:rgba(255,107,107,.30);
+  --gold-35:rgba(255,107,107,.35);
+  --gold-45:rgba(255,107,107,.45);
+  --gold-55:rgba(255,107,107,.55);
+  --bg:#12070a; --bg-2:#1e0d11; --bg-3:#160a0d;
+  --card:rgba(255,255,255,.055); --card-line:rgba(255,107,107,.22);
+  --gold:#ff6b6b; --gold-2:#c6362e; --ink:#ffeceb; --muted:#c49a98;
+  --glow-1:rgba(255,107,107,.20); --glow-2:rgba(160,40,40,.18);
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -20,9 +139,10 @@ html,body{margin:0;padding:0}
 body{
   font-family:"Cairo",system-ui,"Segoe UI",Tahoma,sans-serif;
   background:
-    radial-gradient(120% 60% at 50% -10%,rgba(245,199,90,.20),transparent 60%),
-    radial-gradient(80% 50% at 100% 0%,rgba(150,80,255,.14),transparent 55%),
-    linear-gradient(180deg,#0b0a10 0%,#0b0a10 40%,#0e0c14 100%);
+    radial-gradient(120% 60% at 50% -10%,var(--glow-1),transparent 60%),
+    radial-gradient(80% 50% at 100% 0%,var(--glow-2),transparent 55%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg) 40%,var(--bg-3) 100%);
+  transition:background .35s ease;
   color:var(--ink);
   min-height:100vh;
   min-height:100dvh;
@@ -53,7 +173,7 @@ body{
   display:grid;place-items:center;
   font-weight:900;font-size:19px;color:#241a05;
   background:linear-gradient(160deg,#ffe0a0,var(--gold) 45%,var(--gold-2));
-  box-shadow:0 6px 16px rgba(245,199,90,.28);
+  box-shadow:0 6px 16px var(--gold-28);
 }
 .brand-text{display:flex;flex-direction:column;line-height:1.15;font-weight:700;font-size:16px}
 .brand-text small{font-size:11px;font-weight:600;color:var(--muted)}
@@ -61,7 +181,7 @@ body{
   flex:0 0 auto;white-space:nowrap;text-decoration:none;
   font-size:11px;font-weight:700;color:var(--gold);
   border:1px solid var(--card-line);
-  background:rgba(245,199,90,.10);
+  background:var(--gold-10);
   padding:5px 10px;border-radius:999px;
 }
 
@@ -75,7 +195,7 @@ body{
 /* ---------- كارت الرصيد ---------- */
 .balance-card{
   border:1px solid var(--card-line);
-  background:linear-gradient(150deg,rgba(245,199,90,.14),rgba(255,255,255,.035) 45%,rgba(255,255,255,.02));
+  background:linear-gradient(150deg,var(--gold-14),rgba(255,255,255,.035) 45%,rgba(255,255,255,.02));
   border-radius:22px;
   padding:16px 18px 14px;
   box-shadow:var(--shadow);
@@ -111,7 +231,7 @@ body{
 }
 .wheel-glow{
   position:absolute;inset:-14%;
-  background:radial-gradient(circle,rgba(245,199,90,.22),transparent 62%);
+  background:radial-gradient(circle,var(--gold-22),transparent 62%);
   filter:blur(6px);
 }
 .wheel-rotor{
@@ -127,7 +247,7 @@ body{
   border-left:13px solid transparent;
   border-right:13px solid transparent;
   border-top:22px solid var(--gold);
-  filter:drop-shadow(0 4px 10px rgba(245,199,90,.6));
+  filter:drop-shadow(0 4px 10px var(--gold-6));
   z-index:3;
 }
 
@@ -138,7 +258,7 @@ body{
   background:radial-gradient(circle at 35% 30%,#2b2333,#15121c 70%);
   color:var(--gold);
   font-family:inherit;font-size:20px;font-weight:900;
-  box-shadow:0 10px 26px rgba(0,0,0,.6),inset 0 0 0 1px rgba(245,199,90,.25);
+  box-shadow:0 10px 26px rgba(0,0,0,.6),inset 0 0 0 1px var(--gold-25);
   cursor:pointer;
   z-index:4;
   transition:transform .15s ease;
@@ -166,7 +286,7 @@ body{
 .task-card span{font-size:12px;color:var(--muted)}
 .ghost-btn{
   font-family:inherit;font-weight:800;font-size:13px;color:var(--gold);
-  background:rgba(245,199,90,.12);
+  background:var(--gold-12);
   border:1px solid var(--card-line);
   border-radius:12px;padding:8px 14px;cursor:pointer;
 }
@@ -175,7 +295,7 @@ body{
 /* ---------- المحفظة ---------- */
 .wallet-head{
   border:1px solid var(--card-line);
-  background:linear-gradient(150deg,rgba(245,199,90,.13),rgba(255,255,255,.03));
+  background:linear-gradient(150deg,var(--gold-13),rgba(255,255,255,.03));
   border-radius:22px;padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow);
 }
 .wallet-note{font-size:12px;color:var(--muted);margin-top:4px}
@@ -197,7 +317,7 @@ body{
   border-radius:14px;padding:12px 14px;width:100%;
 }
 .field input::placeholder{color:#5d5768}
-.field input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,199,90,.15)}
+.field input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-15)}
 
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{
@@ -278,7 +398,7 @@ body{
 .tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tab svg .fill{fill:currentColor;stroke:none}
 .tab.is-on{color:var(--gold)}
-.tab.is-on svg{filter:drop-shadow(0 0 8px rgba(245,199,90,.45))}
+.tab.is-on svg{filter:drop-shadow(0 0 8px var(--gold-45))}
 
 /* ---------- ورقة النتيجة ---------- */
 .sheet-backdrop{
@@ -300,8 +420,8 @@ body{
 .sheet-backdrop.is-open{opacity:1;pointer-events:auto}
 .sheet-grip{width:44px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);margin:0 auto 12px}
 .sheet-icon{display:grid;place-items:center;width:74px;height:74px;margin:4px auto 8px;
-  border-radius:50%;background:radial-gradient(circle,rgba(245,199,90,.22),rgba(245,199,90,.04));
-  border:1px solid rgba(245,199,90,.35)}
+  border-radius:50%;background:radial-gradient(circle,var(--gold-22),var(--gold-04));
+  border:1px solid var(--gold-35)}
 .sheet-icon svg{width:40px;height:40px}
 .sheet h3{margin:6px 0 2px;font-size:20px;font-weight:900}
 .sheet p{margin:0 0 16px;font-size:14px;color:var(--muted)}
@@ -350,7 +470,7 @@ body{
 }
 .stat-box{
   border:1px solid var(--card-line);
-  background:linear-gradient(160deg,rgba(245,199,90,.13),rgba(255,255,255,.03) 55%,rgba(255,255,255,.015));
+  background:linear-gradient(160deg,var(--gold-13),rgba(255,255,255,.03) 55%,rgba(255,255,255,.015));
   border-radius:16px;padding:10px 8px;text-align:center;
   box-shadow:0 10px 24px rgba(0,0,0,.35);
 }
@@ -404,26 +524,26 @@ body{
   font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;
   border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);color:var(--muted);
 }
-.st-pending{color:#f0c98a;border-color:rgba(245,199,90,.30);background:rgba(245,199,90,.10)}
+.st-pending{color:#f0c98a;border-color:var(--gold-30);background:var(--gold-10)}
 .st-approved{color:#9fd8ff;border-color:rgba(120,190,255,.30);background:rgba(120,190,255,.10)}
 .st-paid,.st-delivered{color:var(--ok);border-color:rgba(79,209,139,.30);background:rgba(79,209,139,.10)}
 .st-rejected{color:#ff9a9a;border-color:rgba(255,120,120,.30);background:rgba(255,120,120,.10)}
 
 /* ---------- توهج دهبي على الأزرار الأساسية ---------- */
 .primary-btn{
-  box-shadow:0 12px 26px rgba(217,155,43,.30), 0 0 22px rgba(245,199,90,.22);
+  box-shadow:0 12px 26px rgba(217,155,43,.30), 0 0 22px var(--gold-22);
 }
-.primary-btn:active{box-shadow:0 6px 16px rgba(217,155,43,.35), 0 0 26px rgba(245,199,90,.35)}
+.primary-btn:active{box-shadow:0 6px 16px rgba(217,155,43,.35), 0 0 26px var(--gold-35)}
 .spin-btn{
-  box-shadow:0 10px 26px rgba(0,0,0,.6), 0 0 26px rgba(245,199,90,.35), inset 0 0 0 1px rgba(245,199,90,.35);
+  box-shadow:0 10px 26px rgba(0,0,0,.6), 0 0 26px var(--gold-35), inset 0 0 0 1px var(--gold-35);
 }
 
 /* ---------- صف المتجر: توحيد ارتفاع الكروت ---------- */
 .store-item{align-content:stretch}
 .store-item .no-img{
   height:96px;border-radius:12px;display:grid;place-items:center;
-  background:linear-gradient(160deg,rgba(245,199,90,.14),rgba(255,255,255,.03));
-  border:1px dashed rgba(245,199,90,.28);color:var(--gold);font-weight:900;font-size:20px;
+  background:linear-gradient(160deg,var(--gold-14),rgba(255,255,255,.03));
+  border:1px dashed var(--gold-28);color:var(--gold);font-weight:900;font-size:20px;
 }
 .store-btn{margin-top:auto}
 
@@ -448,7 +568,7 @@ body{
 .gate-screen{
   position:fixed;inset:0;z-index:60;display:none;
   background:
-    radial-gradient(120% 60% at 50% -10%,rgba(245,199,90,.18),transparent 60%),
+    radial-gradient(120% 60% at 50% -10%,var(--gold-18),transparent 60%),
     linear-gradient(180deg,#0b0a10,#0d0b14);
   padding:22px 16px 28px;overflow-y:auto;
 }
@@ -472,7 +592,7 @@ body{
   padding:8px 12px;border-radius:11px;cursor:pointer;
   background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--ink);
 }
-.gate-btn.verify{border-color:rgba(245,199,90,.5);color:var(--gold)}
+.gate-btn.verify{border-color:var(--gold-5);color:var(--gold)}
 .gate-btn.verify.is-done{border-color:rgba(79,209,139,.55);color:#9be8bf}
 .gate-note{font-size:12px;color:#ffb4a2;text-align:center;margin:0;line-height:1.7}
 .gate-continue{width:100%;margin-top:8px;font-size:15px;padding:15px}
@@ -488,12 +608,12 @@ body{
 /* العداد لما يكمّل: البار يتملى بوميض دهبي */
 .progress i.is-full{
   background:linear-gradient(90deg,var(--gold),#ffe9b0);
-  box-shadow:0 0 12px rgba(245,199,90,.55);
+  box-shadow:0 0 12px var(--gold-55);
   transition:width .35s ease, background .25s ease;
 }
 
 /* لحظة الاحتفال بالدعوات */
-.invites-card.is-celebrating{border-color:rgba(245,199,90,.45);box-shadow:0 0 0 1px rgba(245,199,90,.25),0 10px 30px rgba(245,199,90,.12)}
+.invites-card.is-celebrating{border-color:var(--gold-45);box-shadow:0 0 0 1px var(--gold-25),0 10px 30px var(--gold-12)}
 .invites-card.is-celebrating .invites-count{color:var(--gold);font-weight:800}
 
 /* كروت القنوات جوه بوابة التحقق */
@@ -501,14 +621,14 @@ body{
   width:38px;height:38px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
   font-weight:900;font-size:16px;color:#241a05;
   background:linear-gradient(160deg,#ffe0a0,var(--gold) 55%,var(--gold-2));
-  box-shadow:0 4px 12px rgba(245,199,90,.22);
+  box-shadow:0 4px 12px var(--gold-22);
 }
 .gate-done{
   flex:0 0 auto;font-size:12px;font-weight:800;color:var(--gold);
-  background:rgba(245,199,90,.12);border:1px solid rgba(245,199,90,.35);
+  background:var(--gold-12);border:1px solid var(--gold-35);
   padding:7px 11px;border-radius:10px;white-space:nowrap;
 }
-.gate-row.is-joined{border-color:rgba(245,199,90,.30)}
+.gate-row.is-joined{border-color:var(--gold-30)}
 
 /* سجل الدعوات في «حسابي» */
 .invite-history{padding:14px 16px}

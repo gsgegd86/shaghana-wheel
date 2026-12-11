@@ -82,6 +82,12 @@ def init():
             note TEXT,
             size INTEGER,
             data TEXT NOT NULL)""")
+    # صور عناصر المتجر: كل صورة في سطر لوحدها عشان حالة اللعبة تفضل صغيرة
+    _safe_create("""CREATE TABLE IF NOT EXISTS item_images (
+        item_id INTEGER PRIMARY KEY,
+        mime TEXT NOT NULL,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL)""")
 
 
 def save_state(data: dict):
@@ -153,3 +159,27 @@ def set_meta(key: str, value: str):
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""",
         (key, value),
     )
+
+
+# ---------------------------------------------------------------------------
+# صور المتجر (سطر لكل صورة، مش جوه حالة اللعبة)
+# ---------------------------------------------------------------------------
+def save_item_image(item_id: int, mime: str, data_b64: str):
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    _run(
+        """INSERT INTO item_images (item_id, mime, data, updated_at) VALUES (%s, %s, %s, %s)
+           ON CONFLICT (item_id) DO UPDATE
+           SET mime = EXCLUDED.mime, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at""",
+        (item_id, mime, data_b64, now),
+    )
+
+
+def get_item_image(item_id: int):
+    rows = _run("SELECT mime, data FROM item_images WHERE item_id = %s", (item_id,), fetch=True)
+    if not rows:
+        return None
+    return rows[0][0], rows[0][1]
+
+
+def delete_item_image(item_id: int):
+    _run("DELETE FROM item_images WHERE item_id = %s", (item_id,))

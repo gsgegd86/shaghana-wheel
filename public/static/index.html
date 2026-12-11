@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0a10" />
-<title>عجلة شغلانة</title>
+<title>عجلة الحظ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
@@ -16,7 +16,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">ش</span>
-      <span class="brand-text">شغلانة<small>عجلة المكافآت</small></span>
+      <span class="brand-text">عجلة الحظ<small>عجلة المكافآت</small></span>
     </div>
   </header>
 
@@ -151,6 +151,22 @@
     </section>
 
   </main>
+
+  <!-- ============ بوابة الاشتراك الإجباري ============ -->
+  <div class="gate-screen" id="gateScreen">
+    <div class="gate-inner">
+      <h2 class="gate-title">
+        <svg class="gate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M17.8 6.3a7.6 7.6 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        الاشتراك الإجباري
+      </h2>
+      <p class="gate-sub">لازم تشترك في القنوات دي الأول، وبعدها دوس تحقق واكمل.</p>
+      <ul class="gate-rows" id="gateRows"></ul>
+      <p class="gate-note" id="gateNote" hidden></p>
+      <button type="button" class="primary-btn gate-continue" id="gateContinue">
+        <span class="tick">&#10003;</span> تحقق واكمل
+      </button>
+    </div>
+  </div>
 
   <nav class="tabbar">
     <button type="button" class="tab is-on" data-view="wheel">

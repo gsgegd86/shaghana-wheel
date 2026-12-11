@@ -128,3 +128,8 @@
 .channel-form input::placeholder{color:#5d5768;font-weight:600}
 .channel-form input:focus{outline:none;border-color:var(--gold)}
 .field[hidden]{display:none !important}
+
+.state-alert{border:1px solid #ff6b5e;background:rgba(255,107,94,.12);padding:14px;border-radius:14px;margin:0 0 14px}
+.state-alert b{color:#ff8b80;display:block;margin-bottom:6px}
+.state-alert p{margin:0 0 6px;font-size:13px;line-height:1.7}
+.state-blocked > *:not(.state-alert){display:none}

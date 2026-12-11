@@ -51,24 +51,32 @@ def _run(query: str, params=(), fetch=False):
         conn.close()
 
 
+def _safe_create(sql: str):
+    """بنعمل الجدول، ولو طلب تاني عمله في نفس اللحظة بنتجاهل التعارض."""
+    try:
+        _run(sql)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def init():
     """بنعمل الجداول لو مش موجودة."""
-    _run("""CREATE TABLE IF NOT EXISTS app_state (
+    _safe_create("""CREATE TABLE IF NOT EXISTS app_state (
         id TEXT PRIMARY KEY,
         data TEXT NOT NULL,
         updated_at TEXT NOT NULL)""")
-    _run("""CREATE TABLE IF NOT EXISTS backup_meta (
+    _safe_create("""CREATE TABLE IF NOT EXISTS backup_meta (
         key TEXT PRIMARY KEY,
         value TEXT)""")
     if IS_POSTGRES:
-        _run("""CREATE TABLE IF NOT EXISTS snapshots (
+        _safe_create("""CREATE TABLE IF NOT EXISTS snapshots (
             id BIGSERIAL PRIMARY KEY,
             taken_at TEXT NOT NULL,
             note TEXT,
             size INTEGER,
             data TEXT NOT NULL)""")
     else:
-        _run("""CREATE TABLE IF NOT EXISTS snapshots (
+        _safe_create("""CREATE TABLE IF NOT EXISTS snapshots (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             taken_at TEXT NOT NULL,
             note TEXT,

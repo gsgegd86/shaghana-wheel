@@ -114,6 +114,24 @@ function render() {
     b.addEventListener("click", () => unbanPlayer(b.dataset.unban))
   );
 
+  const themes = config.themes || [];
+  const grid = $("themeGrid");
+  if (grid) {
+    grid.innerHTML = themes
+      .map((t) => `<button type="button" class="theme-card${t.name === (config.theme || "gold") ? " is-on" : ""}" data-theme="${t.name}">
+        <span class="theme-preview" style="background:${t.bg};border-color:${t.accent}">
+          <i style="background:${t.accent}"></i>
+          <i style="background:${t.card}"></i>
+          <i style="background:${t.accent2}"></i>
+        </span>
+        <span class="theme-name">${t.label}</span>
+      </button>`)
+      .join("");
+    grid.querySelectorAll("[data-theme]").forEach((b) =>
+      b.addEventListener("click", () => applyTheme(b.dataset.theme))
+    );
+  }
+
   const log = config.adjust_log || [];
   const logEl = $("adjustLog");
   if (logEl) {
@@ -599,6 +617,17 @@ $("settingsForm").addEventListener("submit", async (e) => {
     msg.textContent = err.message;
   }
 });
+
+async function applyTheme(name) {
+  const msg = $("themeMsg");
+  try {
+    await api("/api/admin/theme", { method: "POST", body: JSON.stringify({ name }) });
+    if (msg) { msg.className = "form-msg ok"; msg.textContent = "الثيم اتغير ✓ — اللاعبين هيشوفوه أول ما يفتحوا"; }
+    await load();
+  } catch (err) {
+    if (msg) { msg.className = "form-msg err"; msg.textContent = err.message; }
+  }
+}
 
 async function banPlayer(pid) {
   const input = document.querySelector(`[data-ban-reason="${pid}"]`);

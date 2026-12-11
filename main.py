@@ -239,6 +239,9 @@ def _apply(data: dict) -> bool:
     global next_channel_id, _segments_migrated
     if not isinstance(data, dict):
         return False
+    # صورة محفوظة من غير لاعبين ولا إعدادات معناها إنها مش سليمة، مش "حالة فاضية"
+    if not any(isinstance(data.get(k), (dict, list)) for k in ("players", "settings", "segments")):
+        return False
     for key, value in (data.get("settings") or {}).items():
         if key in settings and key != "admin_password":
             settings[key] = value
@@ -283,13 +286,19 @@ def _apply(data: dict) -> bool:
 
 
 def _persist(note: str = "save"):
-    """بنحفظ بعد كل تغيير. لو الحفظ فشل، السيرفر بيكمل وبيطبع الخطأ."""
+    """بنحفظ بعد كل تغيير. لو الحفظ فشل، السيرفر بيكمل وبيطبع الخطأ.
+    بس لو الحالة نفسها مش محمّلة، ممنوع أي حفظ: ده اللي بيحمي بيانات اللاعبين."""
     if not store.enabled():
-        return
+        return False
+    if _state_error:
+        print(f"[store] رفض الحفظ ({note}): الحالة مش محمّلة — {_state_error}", flush=True)
+        return False
     try:
         store.save_state(_snapshot(note))
+        return True
     except Exception as exc:  # noqa: BLE001
         print(f"[store] فشل الحفظ: {exc}", flush=True)
+        return False
 
 
 def _fingerprint(snap: dict) -> str:
@@ -333,6 +342,10 @@ async def backup_loop():
     """دورة النسخ: كل ساعة نسخة تتخزن، ونسخة للشات مرة في اليوم أو عند تغيير مهم."""
     await asyncio.sleep(60)
     while True:
+        if _state_error:
+            # مفيش نسخة من افتراضيات: الحالة الحقيقية لسه في قاعدة البيانات
+            await asyncio.sleep(BACKUP_EVERY)
+            continue
         try:
             snap = _snapshot("auto")
             snapshot_id = store.save_snapshot(snap, "auto", keep=BACKUP_KEEP)
@@ -359,26 +372,49 @@ async def backup_loop():
 # ييجي أي طلب، بنحمّل الحالة لو لسه محمّلتش، وبنشوف هل حان وقت نسخة جديدة.
 _loaded = False
 _last_check = 0.0
+# لو تحميل الحالة فشل، التطبيق بيقف: بيقرأ خطأ واضح ومابيحفظش أي حاجة،
+# عشان مايحصلش إن الافتراضيات تكتب فوق بيانات اللاعبين الحقيقية.
+_state_error = None
+_last_load_try = 0.0
+LOAD_RETRY_SECONDS = 5
+
+
+def _load_state():
+    """بتحمّل الحالة المحفوظة. لو فشلت، بنسجّل الخطأ وبنسيب التطبيق واقف (من غير حفظ)."""
+    global _loaded, _state_error, _last_load_try
+    _last_load_try = time.time()
+    try:
+        store.init()
+        saved = store.load_state()
+        if saved is not None:
+            if not _apply(saved):
+                raise RuntimeError("الصورة المحفوظة مش سليمة")
+            _state_error = None
+            print(f"[store] رجعت الحالة المحفوظة ({saved.get('saved_at')})", flush=True)
+            if _segments_migrated:
+                _persist("migrate-double")
+                print("[store] ترقية جايزة الدبل لـ 100% بسقف", flush=True)
+        _state_error = None
+        _loaded = True
+    except Exception as exc:  # noqa: BLE001
+        _state_error = f"{type(exc).__name__}: {exc}"
+        print(f"[store] فشل التحميل — التطبيق واقف ومش بيحفظ: {_state_error}", flush=True)
 
 
 def _ensure_ready():
     """تتحمّل أول طلب: تحميل الحالة المحفوظة + نسخة احتياطية لو حان وقتها."""
-    global _loaded, _last_check
+    global _last_check
     if not store.enabled():
         return
     now = time.time()
-    if not _loaded:
-        try:
-            store.init()
-            saved = store.load_state()
-            if saved and _apply(saved):
-                print(f"[store] رجعت الحالة المحفوظة ({saved.get('saved_at')})", flush=True)
-                if _segments_migrated:
-                    _persist("migrate-double")
-                    print("[store] ترقية جايزة الدبل لـ 100% بسقف", flush=True)
-        except Exception as exc:  # noqa: BLE001
-            print(f"[store] فشل التحميل: {exc}", flush=True)
-        _loaded = True
+    if _state_error:
+        # بنحاول تاني كل شوية، عشان أي عطل شبكة مؤقت يرجع لوحده
+        if now - _last_load_try >= LOAD_RETRY_SECONDS:
+            _load_state()
+    elif not _loaded:
+        _load_state()
+    if _state_error:
+        return
     # بنفكر نعمل نسخة على الأكثر كل ٥ دقايق، عشان كل طلب ميعملش استعلام زيادة
     if now - _last_check < 300:
         return
@@ -403,8 +439,20 @@ def _ensure_ready():
 
 @app.middleware("http")
 async def lifecycle(request, call_next):
-    """بنضمن إن الحالة محمّلة والنسخة الاحتياطية بتحصل على أي استضافة."""
+    """بنضمن إن الحالة محمّلة والنسخة الاحتياطية بتحصل على أي استضافة.
+    لو التحميل فشل، بنرد ٥٠٣ على أي طلب بيانات أو حفظ بدل ما نشتغل على افتراضيات.
+    القراءة بس من لوحة الإدارة بتفضل شغالة، عشان الأدمن يشوف الخطأ بنفسه."""
     _ensure_ready()
+    path = request.url.path
+    admin_read = path.startswith("/api/admin/") and request.method == "GET"
+    if _state_error and path.startswith("/api/") and not admin_read:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "البيانات مش محمّلة دلوقتي، والتطبيق واقف ومش بيحفظ أي حاجة. جرّب بعد شوية أو كلّم الأدمن.",
+                "state_load_failed": True,
+            },
+        )
     return await call_next(request)
 
 
@@ -1030,6 +1078,7 @@ def admin_config(user=Depends(admin_user)):
     """إعدادات اللوحة. الوصول محكوم بـ admin_user."""
     total = sum(max(0, s["weight"]) for s in segments) or 1
     return {
+        "state_error": _state_error,
         "settings": {k: v for k, v in settings.items() if k != "admin_password"},
         "segments": [{**s, "kind_text": KIND_TEXT.get(s["kind"], s["kind"]),
                       "percent": round(max(0, s["weight"]) / total * 100, 1)} for s in segments],
@@ -1431,7 +1480,9 @@ def admin_page():
 @app.get("/healthz")
 def healthz():
     """نقطة صحة بسيطة بتستخدمها بعض الاستضافات."""
-    return {"ok": True}
+    if _state_error:
+        return JSONResponse(status_code=503, content={"ok": False, "state_load": "failed"})
+    return {"ok": True, "state_load": "ok"}
 
 
 @app.get("/static/{name}")
@@ -1446,13 +1497,7 @@ def static_file(name: str):
 async def on_startup():
     """أول ما السيرفر يقوم: نحمّل الحالة المحفوظة ونشغّل دورة النسخ."""
     if store.enabled():
-        try:
-            store.init()
-            saved = store.load_state()
-            if saved and _apply(saved):
-                print(f"[store] رجعت الحالة المحفوظة ({saved.get('saved_at')})", flush=True)
-        except Exception as exc:  # noqa: BLE001
-            print(f"[store] فشل التحميل: {exc}", flush=True)
+        _load_state()
     else:
         print("[store] مفيش DATABASE_URL — الحالة في الذاكرة بس", flush=True)
     asyncio.create_task(backup_loop())

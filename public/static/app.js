@@ -1,4 +1,4 @@
-/* عجلة شغلانة — منطق الصفحة
+/* عجلة عجلة الحظ — منطق الصفحة
    - بيبني العجلة من القطاعات اللي جاية من السيرفر
    - بيلف بالحركة وبيوقف على القطاع اللي السيرفر اختاره
    - المهام والدعوات والمتجر بتيجي من السيرفر (لوحة الإدارة هي اللي بتحددها)
@@ -118,15 +118,60 @@ const SEG_COLORS = {
   gold: ["#F3C25C", "#E3A63A"],
   green: ["#2AA36B", "#1E8A58"],
   red: ["#C0392B", "#A32B21"],
+  blue: ["#3E6BE0", "#2F55BE"],
 };
 
 function segPalette(kind, i) {
-  if (kind === "cash") return { fill: SEG_COLORS.green[i % 2], ink: "#f2fff8" };
   if (kind === "nothing") return { fill: SEG_COLORS.red[i % 2], ink: "#fff0ee" };
+  if (kind === "spin") return { fill: SEG_COLORS.blue[i % 2], ink: "#eaf0ff" };
+  if (kind === "points") return { fill: SEG_COLORS.gold[i % 2], ink: "#2a1d02" };
+  if (kind === "cash") {
+    // لو كل القطاعات فلوس، بنبدّل دهبي وأخضر عشان العجلة تفضل مقروءة
+    const allCash = (state.segment_kinds || []).every((k) => k === "cash");
+    return allCash && i % 2 === 0
+      ? { fill: SEG_COLORS.gold[0], ink: "#2a1d02" }
+      : { fill: SEG_COLORS.green[i % 2], ink: "#f2fff8" };
+  }
   return { fill: SEG_COLORS.gold[i % 2], ink: "#2a1d02" };
 }
 
-function buildWheel(labels, kinds) {
+/* لون النص على القطاع: بنحسب سطوع اللون ونختار أغمق/أفتح نص حسب التباين،
+   عشان الأسود والدهبي في نفس العجلة يفضلوا مقروءين. */
+function _srgbToLin(c) {
+  const v = c / 255;
+  return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+function _hexToRgb(hex) {
+  let h = String(hex || "").trim().replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  if (h.length !== 6 || !/^[0-9a-f]{6}$/i.test(h)) return null;
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function luminance(hex) {
+  const rgb = _hexToRgb(hex);
+  if (!rgb) return 0.5;
+  return 0.2126 * _srgbToLin(rgb[0]) + 0.7152 * _srgbToLin(rgb[1]) + 0.0722 * _srgbToLin(rgb[2]);
+}
+function _contrast(l1, l2) {
+  const a = Math.max(l1, l2), b = Math.min(l1, l2);
+  return (a + 0.05) / (b + 0.05);
+}
+const INK_LIGHT = "#FFFDF6";
+const INK_DARK = "#14121A";
+function contrastInk(hex) {
+  const L = luminance(hex);
+  const onLight = _contrast(L, luminance(INK_DARK));
+  const onDark = _contrast(L, luminance(INK_LIGHT));
+  return onLight >= onDark ? INK_DARK : INK_LIGHT;
+}
+
+function segFill(color, kind, i) {
+  const rgb = _hexToRgb(color);
+  if (rgb) return color;
+  return segPalette(kind, i).fill;
+}
+
+function buildWheel(labels, kinds, colors) {
   const cx = 160, cy = 160, R = 150;
   const n = labels.length || 8;
   segAngle = 360 / n;
@@ -138,7 +183,8 @@ function buildWheel(labels, kinds) {
     const a2 = a1 + segAngle;
     const [x1, y1] = polar(cx, cy, R, a1);
     const [x2, y2] = polar(cx, cy, R, a2);
-    const pal = segPalette(kind, i);
+    const fill = segFill(colors && colors[i], kind, i);
+    const pal = { fill, ink: contrastInk(fill) };
     svg += `<path d="M${cx} ${cy} L${x1.toFixed(2)} ${y1.toFixed(2)} A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z"
               fill="${pal.fill}" stroke="rgba(11,10,16,.85)" stroke-width="1.5"/>`;
 
@@ -146,7 +192,7 @@ function buildWheel(labels, kinds) {
     const flip = mid > 95 && mid < 265 ? 180 : 0;
     svg += `<text x="${cx}" y="${cy - R * 0.66}" transform="rotate(${mid} ${cx} ${cy}) rotate(${flip} ${cx} ${cy - R * 0.66})"
               text-anchor="middle" dominant-baseline="middle"
-              font-family="Cairo, system-ui, sans-serif" font-size="13" font-weight="800"
+              font-family="Cairo, system-ui, sans-serif" font-size="${label.length > 9 ? 10.5 : label.length > 7 ? 11.5 : 13}" font-weight="800"
               fill="${pal.ink}">${label}</text>`;
   });
 
@@ -172,15 +218,34 @@ function renderTasks() {
   list.innerHTML = state.tasks
     .map((t) => {
       const reward = (REWARD_TEXT[t.reward_kind] || REWARD_TEXT.points)(t.reward_value);
+      const pending = t.status === "pending_review";
+      const locked = t.status === "locked";
+      let action = "";
+      if (t.done) {
+        action = `<button type="button" class="ghost-btn done" disabled>خلصت</button>`;
+      } else if (pending) {
+        action = `<button type="button" class="ghost-btn" disabled>تحت المراجعة</button>`;
+      } else if (locked) {
+        action = `<button type="button" class="ghost-btn" disabled>مقفولة</button>`;
+      } else if (t.type === "subscribe") {
+        action = `<div class="task-actions">
+            <a class="ghost-btn" href="${t.link || "#"}" target="_blank" rel="noopener">اشترك</a>
+            <button type="button" class="ghost-btn verify" data-task="${t.id}">تحقق</button>
+          </div>`;
+      } else if (t.type === "proof") {
+        action = `<a class="ghost-btn" href="${botLink()}" target="_blank" rel="noopener">ابعت صورة للبوت</a>`;
+      } else {
+        action = `<button type="button" class="ghost-btn" data-task="${t.id}">ابدأ</button>`;
+      }
+      const note = t.reason && t.status !== "done" ? `<span class="task-note">${t.reason}</span>` : "";
       return `<li class="task-card">
         <div>
           <b>${t.title}</b>
           <span>${TYPE_TEXT[t.type] || "مهمة"}</span>
           <span class="t-reward">${reward}</span>
+          ${note}
         </div>
-        <button type="button" class="ghost-btn ${t.done ? "done" : ""}" data-task="${t.id}" ${t.done ? "disabled" : ""}>
-          ${t.done ? "خلصت" : "ابدأ"}
-        </button>
+        ${action}
       </li>`;
     })
     .join("");
@@ -280,6 +345,7 @@ function renderStore() {
 }
 
 function render() {
+  renderGate();
   renderActions();
   const b = Number(state.balance || 0).toFixed(2);
   const earned = Number(state.total_earned != null ? state.total_earned : state.balance || 0).toFixed(2);
@@ -327,8 +393,78 @@ async function loadState() {
   const res = await api("/api/state");
   const data = await res.json();
   state = { ...state, ...data };
-  buildWheel(data.segments, data.segment_kinds);
+  buildWheel(data.segments, data.segment_kinds, data.segment_colors);
   render();
+}
+
+function botLink() {
+  const user = state.invite_link || "";
+  const m = user.match(/t\.me\/([^?]+)/i);
+  return m ? `https://t.me/${m[1]}` : "https://t.me/ShaghanaRewardsBot";
+}
+
+function renderGate() {
+  const screen = $("gateScreen");
+  if (!screen) return;
+  const g = state.gate || {};
+  const show = !!(g.enabled && !g.pass);
+  screen.classList.toggle("is-open", show);
+  if (!show) return;
+  const rows = g.channels || [];
+  $("gateRows").innerHTML = rows.length
+    ? rows
+        .map(
+          (c, i) => `<li class="gate-row ${c.joined ? "is-joined" : ""}">
+            <div class="gate-info">
+              <b>${c.title}</b>
+              <span class="gate-user" dir="ltr">${c.username || c.chat}</span>
+            </div>
+            <div class="gate-actions">
+              <a class="gate-btn" href="${c.link || "#"}" target="_blank" rel="noopener">اشترك</a>
+              <button type="button" class="gate-btn verify ${c.joined ? "is-done" : ""}" data-gverify="${i}">
+                ${c.joined ? "&#10003; مشترك" : "تحقق"}
+              </button>
+            </div>
+          </li>`
+        )
+        .join("")
+    : `<li class="gate-row"><span class="muted">مفيش قنوات متاحة دلوقتي</span></li>`;
+
+  $("gateRows").querySelectorAll("[data-gverify]").forEach((b) =>
+    b.addEventListener("click", () => verifyGate())
+  );
+
+  const note = $("gateNote");
+  const broken = g.broken || [];
+  if (broken.length) {
+    note.hidden = false;
+    note.textContent = `مش قادر أتأكد من «${broken[0].title}»: ${broken[0].error} — كلّم الأدمن.`;
+  } else {
+    note.hidden = true;
+  }
+}
+
+async function verifyGate() {
+  const btn = $("gateContinue");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api("/api/gate/verify", {
+      method: "POST",
+      body: JSON.stringify({ name: state.name || "" }),
+    });
+    const data = await res.json();
+    state.gate = {
+      enabled: data.enabled,
+      pass: data.pass,
+      channels: data.channels,
+      blocking: data.blocking,
+      broken: data.broken,
+    };
+    renderGate();
+    if (data.pass) await refresh();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function renderActions() {
@@ -401,7 +537,12 @@ async function spin() {
   if (!result.ok) {
     spinning = false;
     const m = result.message || { title: "مش دلوقتي", text: result.error || "" };
-    showSheet(result.need_setup ? "nothing" : "nothing", m.title, m.text);
+    if (result.need_setup || result.gate) {
+      await refresh();
+      renderGate();
+      return;
+    }
+    showSheet("nothing", m.title, m.text);
     render();
     return;
   }
@@ -529,7 +670,7 @@ async function invite() {
       showSheet("nothing", "مش متاح دلوقتي", "جرّب تاني بعد شوية.");
       return;
     }
-    const text = `عجلة شغلانة 🎡 العب واكسب جنيه ونقاط من غير ما تدفع حاجة`;
+    const text = `عجلة عجلة الحظ 🎡 العب واكسب جنيه ونقاط من غير ما تدفع حاجة`;
     const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
     window.open(share, "_blank");
     showSheet("win", "لينك الدعوة", "ابعت اللينك لأصحابك. كل ما حد يدخل منه، الدعوة بتتحسبلك لوحدها.");
@@ -551,6 +692,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("sheetBackdrop").addEventListener("click", hideSheet);
   $("withdrawForm").addEventListener("submit", submitWithdraw);
   $("inviteBtn").addEventListener("click", invite);
+  $("gateContinue").addEventListener("click", verifyGate);
 
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => go(t.dataset.view)));
   // لينك من البوت بيقدر يفتح على شاشة معيّنة: /?view=wallet

@@ -2078,6 +2078,7 @@ admin_adjust_log: list[dict] = []
 class AdjustIn(BaseModel):
     money: float = 0.0
     points: float = 0.0
+    spins: float = 0.0
     note: str = ""
 
 
@@ -2089,17 +2090,23 @@ def admin_adjust_player(pid: str, body: AdjustIn, user=Depends(admin_user)):
         return {"ok": False, "error": "اللاعب مش موجود"}
     money = round(float(body.money or 0), 2)
     points = float(body.points or 0)
-    if money == 0 and points == 0:
-        return {"ok": False, "error": "اكتب مبلغ أو نقاط (بالسالب للخصم)"}
-    before = {"balance": float(player.get("balance", 0)), "points": float(player.get("points", 0))}
+    spins = int(body.spins or 0)
+    if money == 0 and points == 0 and spins == 0:
+        return {"ok": False, "error": "اكتب مبلغ أو نقاط أو لفات (بالسالب للخصم)"}
+    before = {"balance": float(player.get("balance", 0)), "points": float(player.get("points", 0)),
+              "spins_left": int(player.get("spins_left", 0))}
     new_balance = round(before["balance"] + money, 2)
     new_points = before["points"] + points
+    new_spins = before["spins_left"] + spins
     if new_balance < 0:
         return {"ok": False, "error": f"الرصيد مش هيكفي: معاه {before['balance']:.2f} جنيه"}
     if new_points < 0:
         return {"ok": False, "error": f"النقاط مش هتكفي: معاه {before['points']:.0f} نقطة"}
+    if new_spins < 0:
+        return {"ok": False, "error": f"اللفات مش هتكفي: معاه {before['spins_left']} لفة"}
     player["balance"] = new_balance
     player["points"] = new_points
+    player["spins_left"] = new_spins
     if money > 0:
         player["total_earned"] = round(float(player.get("total_earned", 0)) + money, 2)
     entry = {
@@ -2110,17 +2117,21 @@ def admin_adjust_player(pid: str, body: AdjustIn, user=Depends(admin_user)):
         "player_name": player.get("name") or "",
         "money": money,
         "points": points,
+        "spins": spins,
         "before_balance": before["balance"],
         "before_points": before["points"],
+        "before_spins": before["spins_left"],
         "after_balance": new_balance,
         "after_points": new_points,
+        "after_spins": new_spins,
         "note": (body.note or "").strip()[:120],
     }
     admin_adjust_log.insert(0, entry)
     del admin_adjust_log[300:]
     _persist("admin-adjust")
     return {"ok": True, "entry": entry,
-            "player": {"id": pid, "name": player.get("name"), "balance": new_balance, "points": new_points}}
+            "player": {"id": pid, "name": player.get("name"), "balance": new_balance,
+                       "points": new_points, "spins_left": new_spins}}
 
 
 class BanIn(BaseModel):

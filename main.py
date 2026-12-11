@@ -159,7 +159,7 @@ next_redemption_id = 1
 next_withdrawal_id = 1
 MAX_IMAGE_CHARS = 400_000  # صورة مضغوطة من المتصفح (base64) — بتتخزن في قاعدة البيانات
 _CHANNEL_CACHE: dict[str, float] = {}
-CHANNEL_CACHE_SECONDS = 300
+CHANNEL_CACHE_SECONDS = 0  # مفيش كاش: القناة الإجبارية بتتفحص من تليجرام كل مرة
 
 # الجوايز: كل قطاع له اسم وقيمة ووزن (احتمال ظهوره).
 # القيمة معناها: cash = جنيه، points = نقاط، double = نسبة زيادة %، nothing = مفيش.
@@ -321,6 +321,7 @@ def _snapshot(note: str = "") -> dict:
         "next_item_id": next_item_id,
         "next_redemption_id": next_redemption_id,
         "next_withdrawal_id": next_withdrawal_id,
+        "admin_adjust_log": admin_adjust_log,
         "bot": bot_state,
         "invite_seen": invite_seen,
         "pending_invites": pending_invites,
@@ -515,6 +516,8 @@ def _apply(data: dict) -> bool:
         pass
     if isinstance(data.get("pending_invites"), list):
         pending_invites[:] = [x for x in data["pending_invites"] if isinstance(x, dict)][-500:]
+    if isinstance(data.get("admin_adjust_log"), list):
+        admin_adjust_log[:] = [x for x in data["admin_adjust_log"] if isinstance(x, dict)][:300]
     if isinstance(data.get("action_buttons"), list):
         action_buttons[:] = data["action_buttons"]
     if _migrate_cash_wheel():
@@ -1178,8 +1181,13 @@ def _channel_rows(uid: str, fresh: bool = False) -> list[dict]:
     نفس دالة الفحص اللي بوابة اللف بتستخدمها (getChatMember)، مفيش نسخة تانية.
     """
     rows = []
+    player = players.get(uid) or {}
+    open_done = bool(player.get("open_channels_done"))
     for ch in forced_channels:
         kind = _channel_kind(ch)
+        if kind == "open" and open_done:
+            # القناة غير الإجبارية بتتعرض أول مرة بس، وبعد كده مش بتسأل تاني
+            continue
         chat = ch["chat"]
         link = _channel_link(chat)
         username = chat if chat.startswith("@") else ""
@@ -1213,14 +1221,19 @@ def _channel_rows(uid: str, fresh: bool = False) -> list[dict]:
 
 
 def _gate_state(uid: str, fresh: bool = False) -> dict:
+    player = players.get(uid) or {}
     rows = _channel_rows(uid, fresh=fresh)
     # في المعاينة المحلية (من غير توكن) مفيش تحقق ممكن، فالبوابة مش بتعطّل حد
     enabled = bool(channel_gate.get("enabled") and forced_channels and BOT_TOKEN)
     blocking = [r for r in rows if r["mandatory"] and not r["joined"]]
     broken = [r for r in rows if r.get("error")]
+    passed = (not enabled) or (not blocking)
+    if enabled and passed and rows and not player.get("open_channels_done"):
+        player["open_channels_done"] = True
+        _persist("open-channels-done")
     return {
         "enabled": enabled,
-        "pass": (not enabled) or (not blocking),
+        "pass": passed,
         "channels": rows,
         "blocking": [r["id"] for r in blocking],
         "broken": [{"title": r["title"], "error": r["error"]} for r in broken],
@@ -1935,6 +1948,57 @@ def redeem(body: RedeemIn, state=Depends(current_player),
 # ---------------------------------------------------------------------------
 # 3) لوحة الإدارة
 # ---------------------------------------------------------------------------
+admin_adjust_log: list[dict] = []
+
+
+class AdjustIn(BaseModel):
+    money: float = 0.0
+    points: float = 0.0
+    note: str = ""
+
+
+@app.post("/api/admin/players/{pid}/adjust")
+def admin_adjust_player(pid: str, body: AdjustIn, user=Depends(admin_user)):
+    """الأدمن بيزوّد أو بيخصم فلوس ونقاط لأي لاعب، والتغيير بيتسجل باسمه."""
+    player = players.get(pid)
+    if not player:
+        return {"ok": False, "error": "اللاعب مش موجود"}
+    money = round(float(body.money or 0), 2)
+    points = float(body.points or 0)
+    if money == 0 and points == 0:
+        return {"ok": False, "error": "اكتب مبلغ أو نقاط (بالسالب للخصم)"}
+    before = {"balance": float(player.get("balance", 0)), "points": float(player.get("points", 0))}
+    new_balance = round(before["balance"] + money, 2)
+    new_points = before["points"] + points
+    if new_balance < 0:
+        return {"ok": False, "error": f"الرصيد مش هيكفي: معاه {before['balance']:.2f} جنيه"}
+    if new_points < 0:
+        return {"ok": False, "error": f"النقاط مش هتكفي: معاه {before['points']:.0f} نقطة"}
+    player["balance"] = new_balance
+    player["points"] = new_points
+    if money > 0:
+        player["total_earned"] = round(float(player.get("total_earned", 0)) + money, 2)
+    entry = {
+        "at": time.strftime("%Y-%m-%d %H:%M"),
+        "admin": str(user.get("id", "")),
+        "admin_name": user.get("first_name") or user.get("username") or "",
+        "player": pid,
+        "player_name": player.get("name") or "",
+        "money": money,
+        "points": points,
+        "before_balance": before["balance"],
+        "before_points": before["points"],
+        "after_balance": new_balance,
+        "after_points": new_points,
+        "note": (body.note or "").strip()[:120],
+    }
+    admin_adjust_log.insert(0, entry)
+    del admin_adjust_log[300:]
+    _persist("admin-adjust")
+    return {"ok": True, "entry": entry,
+            "player": {"id": pid, "name": player.get("name"), "balance": new_balance, "points": new_points}}
+
+
 @app.get("/api/admin/config")
 def admin_config(user=Depends(admin_user)):
     """إعدادات اللوحة. الوصول محكوم بـ admin_user."""
@@ -1958,6 +2022,7 @@ def admin_config(user=Depends(admin_user)):
         "store_items": [_admin_item(i) for i in store_items],
         "redemptions": _all_redemptions(),
         "admin_events": admin_events,
+        "adjust_log": admin_adjust_log,
         "action_buttons": action_buttons,
         "bot": {"username": _bot_username(), "webhook": bot_state.get("url") or "",
                 "invite_seen": len(invite_seen)},

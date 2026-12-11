@@ -209,6 +209,37 @@ const REWARD_TEXT = {
 };
 const TYPE_TEXT = { subscribe: "اشتراك", download: "تحميل", interact: "تفاعل" };
 
+function _when(ts) {
+  const d = new Date((ts || 0) * 1000);
+  if (!ts) return "";
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days <= 0) return "النهاردة";
+  if (days === 1) return "امبارح";
+  if (days < 7) return `قبل ${days} أيام`;
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+function renderInviteHistory() {
+  const list = $("inviteHistory");
+  if (!list) return;
+  const rows = state.invite_history || [];
+  if (!rows.length) {
+    list.innerHTML = `<li class="ih-empty">لسه مفيش دعوات — ابعت لينكك وهتلاقي اللي دخل هنا</li>`;
+    return;
+  }
+  list.innerHTML = rows
+    .map((r) => {
+      const done = r.state === "done";
+      return `<li class="ih-row">
+        <span class="ih-dot ${done ? "is-done" : "is-pending"}"></span>
+        <span class="ih-name">${r.name || "صاحبك"}</span>
+        <span class="ih-when">${_when(r.at)}</span>
+        <span class="ih-state ${done ? "is-done" : "is-pending"}">${done ? "مكتملة" : "مستنية"}</span>
+      </li>`;
+    })
+    .join("");
+}
+
 function renderTasks() {
   const list = $("taskList");
   if (!state.tasks || !state.tasks.length) {
@@ -259,7 +290,9 @@ function renderChannels() {
   const card = $("channelsCard");
   const list = $("playerChannels");
   const chans = state.channels || [];
-  if (!chans.length) {
+  const g = state.gate || {};
+  // القنوات بقت جوه بوابة التحقق. القايمة اللي بره بتظهر بس لو البوابة مقفولة.
+  if (!chans.length || (g.enabled && !g.pass)) {
     card.hidden = true;
     return;
   }
@@ -402,6 +435,7 @@ function render() {
   if (hint) hint.textContent = win ? "مبروك! كسبت لفة" : "كل ما تكمّلهم تاخد لفة";
   maybeShowInviteWin(win, need);
 
+  renderInviteHistory();
   renderTasks();
   renderChannels();
   renderWithdrawals();
@@ -446,26 +480,25 @@ function renderGate() {
   const rows = g.channels || [];
   $("gateRows").innerHTML = rows.length
     ? rows
-        .map(
-          (c, i) => `<li class="gate-row ${c.joined ? "is-joined" : ""}">
+        .map((c) => {
+          const name = (c.title || c.chat || "").trim();
+          const initial = name.replace(/^@/, "").slice(0, 1) || "•";
+          const handle = (c.username || c.chat || "").replace(/^@/, "");
+          return `<li class="gate-row ${c.joined ? "is-joined" : ""}">
+            <span class="gate-avatar" aria-hidden="true">${initial}</span>
             <div class="gate-info">
-              <b>${c.title}</b>
-              <span class="gate-user" dir="ltr">${c.username || c.chat}</span>
+              <b>${name}</b>
+              <span class="gate-user" dir="ltr">${handle.startsWith("-") ? "قناة خاصة" : "@" + handle}</span>
             </div>
-            <div class="gate-actions">
-              <a class="gate-btn" href="${c.link || "#"}" target="_blank" rel="noopener">اشترك</a>
-              <button type="button" class="gate-btn verify ${c.joined ? "is-done" : ""}" data-gverify="${i}">
-                ${c.joined ? "&#10003; مشترك" : "تحقق"}
-              </button>
-            </div>
-          </li>`
-        )
+            ${
+              c.joined
+                ? `<span class="gate-done">&#10003; مشترك</span>`
+                : `<a class="gate-btn" href="${c.link || "#"}" target="_blank" rel="noopener">اشترك</a>`
+            }
+          </li>`;
+        })
         .join("")
     : `<li class="gate-row"><span class="muted">مفيش قنوات متاحة دلوقتي</span></li>`;
-
-  $("gateRows").querySelectorAll("[data-gverify]").forEach((b) =>
-    b.addEventListener("click", () => verifyGate())
-  );
 
   const note = $("gateNote");
   const broken = g.broken || [];

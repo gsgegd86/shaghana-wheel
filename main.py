@@ -94,10 +94,9 @@ settings = {
     "action_buttons_live": False,  # أزرار المكافآت في شاشة اللاعب (مقفولة لحد ما تتظبط)
     "welcome_text": (
         "أهلاً بيك في عجلة الحظ 🎡\n\n"
-        "معاك ٥ لفات مجاناً من أول لحظة:\n"
-        "• لف العجلة واكسب نقاط\n"
+        "• لف العجلة واكسب جنيه ونقاط\n"
         "• اعزم أصحابك — كل ٣ دعوات موثّقة بتفتحلك لفة زيادة\n"
-        "• اصرف نقاطك من المتجر، واطلب سحب أرباحك لما توصل للحد\n\n"
+        "• اجمع نقاطك من المتجر، واطلب سحب أرباحك من المحفظة\n\n"
         "يلا نبدأ 👇"
     ),
     "invite_daily_cap": 20,     # أقصى عدد دعوات بتتحسب للاعب في اليوم
@@ -105,6 +104,7 @@ settings = {
     # صورة البوت بتتحط بس لما الصورة النهائية تكون جاهزة (الملف static/bot-photo.png)
     "bot_photo_ready": False,
     "welcome_v2": False,        # تصليح نص الترحيب المحفوظ مرة واحدة
+    "welcome_v3": False,        # شيل وعد اللفات المجانية من النص المحفوظ
     "min_withdraw": 20,         # أقل مبلغ للسحب
 }
 
@@ -273,11 +273,13 @@ def new_player(name: str = "لاعب") -> dict:
     """حالة لاعب جديد."""
     return {
         "name": name,
-        "balance": 46.5,
-        "points": 340,
-        "spins_left": 5,
-        "invites": 1,
-        "total_earned": 46.5,
+        # اللاعب الجديد بيبدأ من صفر: رصيد ونقاط ولفات
+        "balance": 0,
+        "points": 0,
+        "spins_left": 0,
+        "invites": 0,
+        "total_earned": 0,
+        "invite_log": [],
         "history": [],
         "withdrawals": [],
         "redemptions": [],
@@ -385,6 +387,28 @@ def _migrate_welcome_v2() -> bool:
     if fixed != text:
         settings["welcome_text"] = fixed
         print("[store] نص الترحيب اتصحح", flush=True)
+    return True
+
+
+def _migrate_welcome_v3() -> bool:
+    """شيل وعد «٥ لفات مجاناً» من نص الترحيب المحفوظ مرة واحدة.
+
+    اللاعبين الجدد بقوا يبدأوا من صفر، فالوعد ده مابقاش صح.
+    """
+    if settings.get("welcome_v3"):
+        return False
+    settings["welcome_v3"] = True
+    text = str(settings.get("welcome_text") or "")
+    if not text:
+        return True
+    kept = [ln for ln in text.split("\n") if "لفات مجاناً" not in ln and "لفات مجانا" not in ln]
+    fixed = "\n".join(kept)
+    while "\n\n\n" in fixed:
+        fixed = fixed.replace("\n\n\n", "\n\n")
+    fixed = fixed.strip()
+    if fixed != text.strip():
+        settings["welcome_text"] = fixed
+        print("[store] وعد اللفات المجانية اتشال من نص الترحيب", flush=True)
     return True
 
 
@@ -499,6 +523,8 @@ def _apply(data: dict) -> bool:
         _persist("migrate-segment-colors")
     if _migrate_welcome_v2():
         _persist("migrate-welcome-v2")
+    if _migrate_welcome_v3():
+        _persist("migrate-welcome-v3")
     if _migrate_rename():
         _persist("migrate-rename")
     try:
@@ -953,10 +979,11 @@ def _player_by_id(uid: str, name: str = "لاعب") -> dict:
     return players[uid]
 
 
-def _pending_invite_add(inviter_id: str, joiner_id: str) -> None:
+def _pending_invite_add(inviter_id: str, joiner_id: str, joiner_name: str = "") -> None:
     """دعوة مستنية: بتتحسب بس لما الشخص يعدّي الاشتراك."""
     pending_invites[:] = [x for x in pending_invites if x.get("joiner") != joiner_id]
-    pending_invites.append({"inviter": inviter_id, "joiner": joiner_id, "at": int(time.time())})
+    pending_invites.append({"inviter": inviter_id, "joiner": joiner_id,
+                            "name": (joiner_name or "").strip()[:40], "at": int(time.time())})
     del pending_invites[:-500]
 
 
@@ -976,6 +1003,29 @@ def _invite_daily_bump(player: dict) -> None:
         rec = {"day": today, "count": 0}
     rec["count"] = int(rec.get("count", 0)) + 1
     player["invite_daily"] = rec
+
+
+INVITE_LOG_MAX = 50
+
+
+def _invite_log_add(inviter: dict, name: str, state: str, at: int | None = None) -> None:
+    """بنحفظ آخر الدعوات عشان تظهر في «حسابي»: اللي خلصت واللي لسه مستنية."""
+    log = inviter.get("invite_log")
+    if not isinstance(log, list):
+        log = []
+    log.insert(0, {"name": (name or "صاحبك").strip()[:40], "state": state,
+                   "at": int(at or time.time())})
+    inviter["invite_log"] = log[:INVITE_LOG_MAX]
+
+
+def _invite_history(player: dict, uid: str) -> list[dict]:
+    """الدعوات المكتملة + المستنية لصاحب اللينك، الأحدث الأول."""
+    done = [dict(x, state="done") for x in (player.get("invite_log") or []) if isinstance(x, dict)]
+    pending = [{"name": x.get("name") or "صاحبك", "state": "pending", "at": int(x.get("at") or 0)}
+               for x in pending_invites if str(x.get("inviter")) == str(uid)]
+    rows = done + pending
+    rows.sort(key=lambda r: int(r.get("at") or 0), reverse=True)
+    return rows[:30]
 
 
 def _invite_credit(inviter: dict, need: int, note: str = "موثّقة") -> bool:
@@ -1013,6 +1063,7 @@ def _count_pending_invite(joiner_id: str, joiner_name: str = "") -> dict | None:
         return {"counted": False, "capped": True}
     need = max(1, int(settings.get("invites_per_spin") or 3))
     _invite_daily_bump(inviter)
+    _invite_log_add(inviter, joiner_name or str(item.get("name") or ""), "done", now)
     got_spin = _invite_credit(inviter, need)
     left = need - int(inviter.get("invites", 0))
     _persist("invite-counted")
@@ -1065,7 +1116,7 @@ def _handle_update(update: dict) -> None:
             invite_seen.append(uid)
             del invite_seen[:-2000]
             # مش بنحسبها دلوقتي: بتتحسب لما يعدّي خطوة الاشتراك
-            _pending_invite_add(inviter_id, uid)
+            _pending_invite_add(inviter_id, uid, frm.get("first_name") or frm.get("username") or "")
 
 
 def _handle_photo(msg: dict, photo: list) -> None:
@@ -1369,6 +1420,7 @@ def get_state(state=Depends(current_player), uid: str = Depends(current_uid)):
         "tasks": [_player_task(t, state) for t in tasks],
         "invites_per_spin": settings["invites_per_spin"],
         "invite_win": state.get("invite_win") or None,
+        "invite_history": _invite_history(state, uid),
         "min_withdraw": settings["min_withdraw"],
         "messages": messages,
         "channels": _player_channels(),

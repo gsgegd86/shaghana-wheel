@@ -672,3 +672,31 @@ body.is-banned .tabbar,body.is-banned .topbar,body.is-banned .content{visibility
 .ban-reason{font-size:14.5px;line-height:1.6;color:#FFE6E3;background:rgba(198,54,46,.12);
   border:1px solid rgba(198,54,46,.35);border-radius:14px;padding:12px 14px;margin:0}
 .ban-note{font-size:12.5px;color:var(--muted);margin:0}
+
+/* ---------- شاشة القنوات اللي قبل العجلة ---------- */
+.start-screen{
+  position:fixed;inset:0;z-index:55;display:none;place-items:center;
+  padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 60% at 50% -10%,var(--glow-1),transparent 60%),
+    linear-gradient(180deg,rgba(0,0,0,.92),rgba(0,0,0,.97));
+  backdrop-filter:blur(10px);
+  overflow-y:auto;
+}
+.start-screen.is-open{display:grid}
+.start-inner{
+  width:100%;max-width:360px;display:grid;gap:12px;justify-items:stretch;text-align:center;
+  background:linear-gradient(160deg,var(--gold-14),rgba(255,255,255,.03) 55%);
+  border:1px solid var(--card-line);border-radius:24px;padding:20px 16px;
+  box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.start-badge{
+  justify-self:center;font-size:11px;font-weight:800;color:var(--gold);
+  border:1px solid var(--card-line);background:var(--gold-10);
+  padding:4px 10px;border-radius:999px;
+}
+.start-title{font-size:18px;margin:2px 0 0;line-height:1.5}
+.start-sub{font-size:12.5px;color:var(--muted);margin:0;line-height:1.8}
+.start-screen .channels-list{display:grid;gap:8px;margin:4px 0 0;padding:0;list-style:none;text-align:right}
+.start-invites{border-top:1px solid rgba(255,255,255,.07);padding-top:12px;display:grid;gap:8px;text-align:right}
+.start-go{margin-top:2px}

@@ -286,30 +286,33 @@ function renderTasks() {
   });
 }
 
-function renderChannels() {
-  const card = $("channelsCard");
+let startDone = false;
+
+/* شاشة القنوات: بتظهر قبل العجلة، وكلامها مش إجباري */
+function renderStart() {
+  const scr = $("startScreen");
   const list = $("playerChannels");
+  if (!scr || !list) return;
   const chans = state.channels || [];
   const g = state.gate || {};
-  // القنوات بقت جوه بوابة التحقق. القايمة اللي بره بتظهر بس لو البوابة مقفولة.
-  if (!chans.length || (g.enabled && !g.pass)) {
-    card.hidden = true;
-    return;
-  }
-  card.hidden = false;
+  const blocked = !!(g.enabled && !g.pass);
+  const show = !blocked && !startDone && chans.length > 0;
+  scr.classList.toggle("is-open", show);
+
   list.innerHTML = chans
     .map((c) => {
       const verified = c.kind === "verified";
+      const label = verified ? "رسمية" : "اختيارية";
       const note = verified
-        ? "الاشتراك هنا بيتأكد منه البوت فعلاً."
-        : "قناة مفتوحة — مش بنتأكد من الاشتراك، بس ادخل شوف المحتوى.";
+        ? "التابعين ليها بياخدوا لفة زيادة."
+        : "تابعها لو حبيت، مش شرط.";
       const btn = c.link
-        ? `<a class="ghost-btn ch-link" href="${c.link}" target="_blank" rel="noopener">اشترك</a>`
+        ? `<a class="ghost-btn ch-link" href="${c.link}" target="_blank" rel="noopener">تابع</a>`
         : "";
       return `<li class="ch-row">
         <div>
           <b>${c.title}</b>
-          <span class="ch-note ${verified ? "is-verified" : "is-open"}">${verified ? "✓ موثّقة" : "مفتوحة"} — ${note}</span>
+          <span class="ch-note ${verified ? "is-verified" : "is-open"}">${label} — ${note}</span>
         </div>
         ${btn}
       </li>`;
@@ -404,6 +407,7 @@ async function ackInviteWin() {
 
 function render() {
   renderGate();
+  renderStart();
   renderActions();
   const b = Number(state.balance || 0).toFixed(2);
   const earned = Number(state.total_earned != null ? state.total_earned : state.balance || 0).toFixed(2);
@@ -437,7 +441,7 @@ function render() {
 
   renderInviteHistory();
   renderTasks();
-  renderChannels();
+  renderStart();
   renderWithdrawals();
   renderStore();
 
@@ -491,6 +495,10 @@ function renderGate() {
   const g = state.gate || {};
   const show = !!(g.enabled && !g.pass);
   screen.classList.toggle("is-open", show);
+  if (show) {
+    const st = $("startScreen");
+    if (st) st.classList.remove("is-open");
+  }
   if (!show) return;
   const rows = g.channels || [];
   $("gateRows").innerHTML = rows.length
@@ -799,6 +807,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("sheetBackdrop").addEventListener("click", hideSheet);
   $("withdrawForm").addEventListener("submit", submitWithdraw);
   $("inviteBtn").addEventListener("click", invite);
+  const goBtn = $("startGo");
+  if (goBtn) goBtn.addEventListener("click", () => { startDone = true; renderStart(); playSound("tap"); });
   $("gateContinue").addEventListener("click", verifyGate);
   gateRecheckOnReturn();
 

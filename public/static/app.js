@@ -19,6 +19,27 @@ if (TG) {
 }
 const INIT_DATA = TG && TG.initData ? TG.initData : "";
 
+/* ---------------- الأصوات ---------------- */
+const SOUNDS = {
+  tap: new Audio("/static/tap.mp3"),
+  spin: new Audio("/static/spin.mp3"),
+};
+SOUNDS.tap.preload = "auto";
+SOUNDS.spin.preload = "auto";
+
+function playSound(name) {
+  const on = name === "tap" ? state.sound_tap : state.sound_spin;
+  if (!on) return;
+  const audio = SOUNDS[name];
+  if (!audio) return;
+  try {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  } catch (e) {
+    /* بعض المتصفحات بتمنع الصوت من غير دوسة — مش مشكلة */
+  }
+}
+
 async function api(path, options = {}) {
   const res = await fetch(path, {
     ...options,
@@ -259,6 +280,7 @@ function renderStore() {
 }
 
 function render() {
+  renderActions();
   const b = Number(state.balance || 0).toFixed(2);
   const earned = Number(state.total_earned != null ? state.total_earned : state.balance || 0).toFixed(2);
   $("balance").textContent = b;
@@ -309,6 +331,56 @@ async function loadState() {
   render();
 }
 
+function renderActions() {
+  const row = $("actionRow");
+  if (!row) return;
+  const btns = state.action_buttons || [];
+  if (!btns.length) {
+    row.hidden = true;
+    row.innerHTML = "";
+    return;
+  }
+  row.hidden = false;
+  row.innerHTML = btns
+    .map((b) => {
+      const amount = b.kind === "cash" ? `+${b.amount} جنيه` : `+${b.amount} نقطة`;
+      return `<button type="button" class="action-btn ${b.can_claim ? "" : "is-used"}"
+        data-action="${b.id}" ${b.can_claim ? "" : "disabled"}
+        style="--btn-color:${b.color || "#f5c75a"}">
+        <span class="action-label">${b.label}</span>
+        <span class="action-amount">${amount}</span>
+        <span class="action-limit">${b.can_claim ? b.limit_text : "استخدمته"}</span>
+      </button>`;
+    })
+    .join("");
+  row.querySelectorAll("[data-action]").forEach((el) =>
+    el.addEventListener("click", () => claimAction(el.dataset.action))
+  );
+}
+
+async function claimAction(id) {
+  playSound("tap");
+  const res = await api("/api/action/claim", {
+    method: "POST",
+    body: JSON.stringify({ button_id: Number(id) }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    showSheet("nothing", "مش دلوقتي", data.error || "جرّب تاني بعد شوية.");
+    return;
+  }
+  state.balance = data.balance;
+  state.points = data.points;
+  state.action_buttons = data.buttons || state.action_buttons;
+  render();
+  renderActions();
+  const msg =
+    data.kind === "cash"
+      ? `خدت ${data.amount} جنيه على رصيدك`
+      : `خدت ${data.amount} نقطة على نقاطك`;
+  showSheet("win", "مبروك", msg);
+}
+
 async function loadStore() {
   const res = await api("/api/store");
   const data = await res.json();
@@ -321,6 +393,7 @@ async function spin() {
   if (spinning || state.spins_left <= 0) return;
   spinning = true;
   $("spinBtn").disabled = true;
+  playSound("tap");
 
   const res = await api("/api/spin", { method: "POST" });
   const result = await res.json();
@@ -341,6 +414,7 @@ async function spin() {
   const rotor = $("rotor");
   rotor.style.transition = `transform ${SPIN_MS}ms cubic-bezier(.12,.72,.05,1)`;
   rotor.style.transform = `rotate(${rotation}deg)`;
+  playSound("spin");
 
   setTimeout(async () => {
     spinning = false;
@@ -447,12 +521,20 @@ async function doTask(id) {
 }
 
 async function invite() {
-  const res = await api("/api/invite", { method: "POST" });
-  const data = await res.json();
-  await refresh();
-  if (data.got_spin) {
-    const m = data.message || { title: "خدت لفة", text: "كمّلت دعواتك — لفة زيادة في العجلة" };
-    showSheet("win", m.title, m.text);
+  try {
+    const res = await api("/api/invite/link");
+    const data = await res.json();
+    const link = data.link || state.invite_link || "";
+    if (!link) {
+      showSheet("nothing", "مش متاح دلوقتي", "جرّب تاني بعد شوية.");
+      return;
+    }
+    const text = `عجلة شغلانة 🎡 العب واكسب جنيه ونقاط من غير ما تدفع حاجة`;
+    const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    window.open(share, "_blank");
+    showSheet("win", "لينك الدعوة", "ابعت اللينك لأصحابك. كل ما حد يدخل منه، الدعوة بتتحسبلك لوحدها.");
+  } catch (e) {
+    showSheet("nothing", "مش دلوقتي", "جرّب تاني بعد شوية.");
   }
 }
 
@@ -471,6 +553,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("inviteBtn").addEventListener("click", invite);
 
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => go(t.dataset.view)));
+  // لينك من البوت بيقدر يفتح على شاشة معيّنة: /?view=wallet
+  const wanted = new URLSearchParams(location.search).get("view");
+  if (wanted && document.getElementById("view-" + wanted)) go(wanted);
   document.querySelectorAll("#methodChips .chip").forEach((chip) =>
     chip.addEventListener("click", () => {
       document.querySelectorAll("#methodChips .chip").forEach((c) => c.classList.remove("is-on"));

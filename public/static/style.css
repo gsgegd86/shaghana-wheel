@@ -458,12 +458,12 @@ body{
 .gate-sub{font-size:13px;color:var(--muted);text-align:center;margin:0;line-height:1.8}
 .gate-rows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
 .gate-row{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;
   padding:12px 14px;border-radius:16px;
   background:var(--card);border:1px solid var(--card-line);
 }
 .gate-row.is-joined{border-color:rgba(79,209,139,.4)}
-.gate-info{display:grid;gap:3px;min-width:0}
+.gate-info{display:grid;gap:3px;min-width:0;flex:1}
 .gate-info b{font-size:13.5px}
 .gate-user{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gate-actions{display:flex;gap:6px;flex:0 0 auto}
@@ -495,3 +495,35 @@ body{
 /* لحظة الاحتفال بالدعوات */
 .invites-card.is-celebrating{border-color:rgba(245,199,90,.45);box-shadow:0 0 0 1px rgba(245,199,90,.25),0 10px 30px rgba(245,199,90,.12)}
 .invites-card.is-celebrating .invites-count{color:var(--gold);font-weight:800}
+
+/* كروت القنوات جوه بوابة التحقق */
+.gate-avatar{
+  width:38px;height:38px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+  font-weight:900;font-size:16px;color:#241a05;
+  background:linear-gradient(160deg,#ffe0a0,var(--gold) 55%,var(--gold-2));
+  box-shadow:0 4px 12px rgba(245,199,90,.22);
+}
+.gate-done{
+  flex:0 0 auto;font-size:12px;font-weight:800;color:var(--gold);
+  background:rgba(245,199,90,.12);border:1px solid rgba(245,199,90,.35);
+  padding:7px 11px;border-radius:10px;white-space:nowrap;
+}
+.gate-row.is-joined{border-color:rgba(245,199,90,.30)}
+
+/* سجل الدعوات في «حسابي» */
+.invite-history{padding:14px 16px}
+.ih-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.ih-head b{font-size:14px}
+.ih-head .muted{font-size:11.5px}
+.ih-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ih-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
+.ih-row:first-child{border-top:0}
+.ih-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.ih-dot.is-done{background:#4FD18B}
+.ih-dot.is-pending{background:rgba(255,255,255,.28)}
+.ih-name{flex:1;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ih-when{font-size:11px;color:var(--muted);flex:0 0 auto}
+.ih-state{font-size:11px;font-weight:800;flex:0 0 auto;padding:3px 8px;border-radius:8px}
+.ih-state.is-done{color:#4FD18B;background:rgba(79,209,139,.12)}
+.ih-state.is-pending{color:var(--muted);background:rgba(255,255,255,.06)}
+.ih-empty{font-size:12.5px;color:var(--muted);padding:6px 0}

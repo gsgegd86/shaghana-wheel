@@ -1,10 +1,9 @@
 /* عجلة شغلانة — منطق الصفحة
    - بيبني العجلة من القطاعات اللي جاية من السيرفر
    - بيلف بالحركة وبيوقف على القطاع اللي السيرفر اختاره
-   - المهام والدعوات بتيجي من السيرفر (لوحة الإدارة هي اللي بتحددها)
+   - المهام والدعوات والمتجر بتيجي من السيرفر (لوحة الإدارة هي اللي بتحددها)
 */
 
-const SEG_ANGLE_STEP = 45;     // بيتحسب تاني من عدد القطاعات
 const SPIN_MS = 4600;          // مدة اللفة
 const SPIN_TURNS = 6;          // لفات كاملة قبل ما توقف
 
@@ -48,11 +47,25 @@ function showGate() {
     '</div>';
   document.body.appendChild(gate);
 }
-let state = { balance: 0, points: 0, spins_left: 0, invites: 0, invites_per_spin: 3, tasks: [], history: [] };
-let segAngle = SEG_ANGLE_STEP;
+
+let state = {
+  balance: 0, points: 0, total_earned: 0, spins_left: 0, invites: 0,
+  invites_per_spin: 3, tasks: [], history: [], channels: [],
+  withdrawals: [], redemptions: [],
+};
+let segAngle = 45;
 let rotation = 0;
 let spinning = false;
 let method = "فودافون كاش";
+let store = { items: [], points: 0, redemptions: [] };
+
+const STATUS_TEXT = {
+  pending: "مستني الموافقة",
+  approved: "اتوافق عليه",
+  paid: "اتدفع",
+  delivered: "اتسلّم",
+  rejected: "مرفوض",
+};
 
 /* ---------------- بناء العجلة ---------------- */
 function polar(cx, cy, r, deg) {
@@ -60,33 +73,45 @@ function polar(cx, cy, r, deg) {
   return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
 }
 
-function buildWheel(labels) {
+/* ألوان القطاعات: دهبي للنقاط، أخضر للفلوس، أحمر لحظ أوفر */
+const SEG_COLORS = {
+  gold: ["#F3C25C", "#E3A63A"],
+  green: ["#2AA36B", "#1E8A58"],
+  red: ["#C0392B", "#A32B21"],
+};
+
+function segPalette(kind, i) {
+  if (kind === "cash") return { fill: SEG_COLORS.green[i % 2], ink: "#f2fff8" };
+  if (kind === "nothing") return { fill: SEG_COLORS.red[i % 2], ink: "#fff0ee" };
+  return { fill: SEG_COLORS.gold[i % 2], ink: "#2a1d02" };
+}
+
+function buildWheel(labels, kinds) {
   const cx = 160, cy = 160, R = 150;
   const n = labels.length || 8;
   segAngle = 360 / n;
-  const gold = ["#F3C25C", "#E3A63A"];
   let svg = "";
 
   labels.forEach((label, i) => {
+    const kind = (kinds && kinds[i]) || (i % 2 === 0 ? "points" : "nothing");
     const a1 = i * segAngle;
     const a2 = a1 + segAngle;
     const [x1, y1] = polar(cx, cy, R, a1);
     const [x2, y2] = polar(cx, cy, R, a2);
-    const isGold = i % 2 === 0;
-    const fill = isGold ? gold[i % 2] : "#221D2B";
+    const pal = segPalette(kind, i);
     svg += `<path d="M${cx} ${cy} L${x1.toFixed(2)} ${y1.toFixed(2)} A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z"
-              fill="${fill}" stroke="rgba(11,10,16,.85)" stroke-width="1.5"/>`;
+              fill="${pal.fill}" stroke="rgba(11,10,16,.85)" stroke-width="1.5"/>`;
 
-    let mid = a1 + segAngle / 2;
+    const mid = a1 + segAngle / 2;
     const flip = mid > 95 && mid < 265 ? 180 : 0;
     svg += `<text x="${cx}" y="${cy - R * 0.66}" transform="rotate(${mid} ${cx} ${cy}) rotate(${flip} ${cx} ${cy - R * 0.66})"
               text-anchor="middle" dominant-baseline="middle"
               font-family="Cairo, system-ui, sans-serif" font-size="13" font-weight="800"
-              fill="${isGold ? "#2a1d02" : "#efe7d8"}">${label}</text>`;
+              fill="${pal.ink}">${label}</text>`;
   });
 
-  svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(245,199,90,.55)" stroke-width="4"/>`;
-  svg += `<circle cx="${cx}" cy="${cy}" r="${R - 8}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(245,199,90,.65)" stroke-width="5"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${R - 9}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1"/>`;
   $("wheel").innerHTML = svg;
 }
 
@@ -125,16 +150,104 @@ function renderTasks() {
   });
 }
 
+function renderChannels() {
+  const card = $("channelsCard");
+  const list = $("playerChannels");
+  const chans = state.channels || [];
+  if (!chans.length) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  list.innerHTML = chans
+    .map((c) => {
+      const verified = c.kind === "verified";
+      const note = verified
+        ? "الاشتراك هنا بيتأكد منه البوت فعلاً."
+        : "قناة مفتوحة — مش بنتأكد من الاشتراك، بس ادخل شوف المحتوى.";
+      const btn = c.link
+        ? `<a class="ghost-btn ch-link" href="${c.link}" target="_blank" rel="noopener">اشترك</a>`
+        : "";
+      return `<li class="ch-row">
+        <div>
+          <b>${c.title}</b>
+          <span class="ch-note ${verified ? "is-verified" : "is-open"}">${verified ? "✓ موثّقة" : "مفتوحة"} — ${note}</span>
+        </div>
+        ${btn}
+      </li>`;
+    })
+    .join("");
+}
+
+function renderWithdrawals() {
+  const list = $("withdrawList");
+  const rows = state.withdrawals || [];
+  if (!rows.length) {
+    list.innerHTML = `<li class="empty">مفيش طلبات سحب</li>`;
+    return;
+  }
+  list.innerHTML = rows
+    .map((w) => `<li>
+      <span>${w.amount} جنيه · ${w.method}<br><small class="muted">${w.at}</small></span>
+      <span class="status st-${w.status}">${STATUS_TEXT[w.status] || w.status}</span>
+    </li>`)
+    .join("");
+}
+
+function renderStore() {
+  $("storePoints").textContent = state.points;
+  const list = $("storeList");
+  const items = store.items || [];
+  if (!items.length) {
+    list.innerHTML = `<li class="task-empty">المتجر فاضي دلوقتي</li>`;
+  } else {
+    list.innerHTML = items
+      .map((it) => {
+        const out = it.stock_left <= 0;
+        const img = it.image
+          ? `<img src="${it.image}" alt="${it.title}" loading="lazy" />`
+          : `<span class="no-img">ش</span>`;
+        return `<li class="store-item ${out ? "is-out" : ""}">
+          ${img}
+          <b>${it.title}</b>
+          ${it.desc ? `<span class="store-desc">${it.desc}</span>` : ""}
+          <span class="store-price">${it.price} نقطة</span>
+          <span class="store-stock">${out ? "خلص من المخزن" : (it.kind === "code" ? "كود جاهز" : "بيتجهز بعد الموافقة")}</span>
+          <button type="button" class="primary-btn store-btn" data-buy="${it.id}" ${out ? "disabled" : ""}>
+            ${out ? "خلص" : "استبدل"}
+          </button>
+        </li>`;
+      })
+      .join("");
+    list.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => redeem(b.dataset.buy)));
+  }
+
+  const mine = state.redemptions || [];
+  $("myRedemptions").innerHTML = mine.length
+    ? mine
+        .map((r) => `<li>
+          <span>${r.item_title}<br><small class="muted">${r.at} · ${r.points} نقطة</small></span>
+          <span class="status st-${r.status}">${STATUS_TEXT[r.status] || r.status}</span>
+        </li>`)
+        .join("")
+    : `<li class="empty">لسه مطلبتش حاجة</li>`;
+}
+
 function render() {
-  const b = state.balance.toFixed(2);
+  const b = Number(state.balance || 0).toFixed(2);
+  const earned = Number(state.total_earned != null ? state.total_earned : state.balance || 0).toFixed(2);
   $("balance").textContent = b;
   $("balanceWallet").textContent = b;
   $("balanceAccount").textContent = b;
+  $("totalEarned").textContent = earned;
+  $("earnedAccount").textContent = earned;
   $("points").textContent = state.points;
   $("pointsAccount").textContent = state.points;
+  $("storePoints").textContent = state.points;
   $("spins").textContent = state.spins_left;
   $("spinsAccount").textContent = state.spins_left;
   $("userName").textContent = state.name || "عمرو";
+  $("minWithdrawNote").textContent = state.min_withdraw || 20;
   $("spinBtn").disabled = state.spins_left <= 0 || spinning;
 
   const need = state.invites_per_spin || 3;
@@ -144,6 +257,9 @@ function render() {
   $("invitesBar").style.width = `${Math.min(100, ((done === 0 && state.invites > 0 ? need : done) / need) * 100)}%`;
 
   renderTasks();
+  renderChannels();
+  renderWithdrawals();
+  renderStore();
 
   const list = $("history");
   if (!state.history || !state.history.length) {
@@ -164,8 +280,15 @@ async function loadState() {
   const res = await api("/api/state");
   const data = await res.json();
   state = { ...state, ...data };
-  buildWheel(data.segments);
+  buildWheel(data.segments, data.segment_kinds);
   render();
+}
+
+async function loadStore() {
+  const res = await api("/api/store");
+  const data = await res.json();
+  store = { items: data.items || [], points: data.points || 0, redemptions: data.redemptions || [] };
+  renderStore();
 }
 
 /* ---------------- اللفة ---------------- */
@@ -180,7 +303,7 @@ async function spin() {
   if (!result.ok) {
     spinning = false;
     const m = result.message || { title: "مش دلوقتي", text: result.error || "" };
-    showSheet("nothing", m.title, m.text);
+    showSheet(result.need_setup ? "nothing" : "nothing", m.title, m.text);
     render();
     return;
   }
@@ -240,6 +363,7 @@ function go(view) {
   if (el) el.classList.add("is-active");
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-on", t.dataset.view === view));
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (view === "store") loadStore().catch(() => {});
 }
 
 /* ---------------- السحب والمهام والدعوات ---------------- */
@@ -252,13 +376,15 @@ async function submitWithdraw(e) {
   const res = await api("/api/withdraw", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ amount, method }),
+    body: JSON.stringify({ amount, method, phone: $("walletPhone").value.trim() }),
   });
   const data = await res.json();
 
   if (!data.ok) {
-    msg.textContent = data.error;
+    const m = data.message || { text: data.error };
+    msg.textContent = m.text || data.error;
     msg.classList.add("err");
+    if (data.need_join) showSheet("nothing", m.title, m.text);
     return;
   }
   msg.textContent = data.message;
@@ -267,6 +393,25 @@ async function submitWithdraw(e) {
   state.balance = data.balance;
   render();
   refresh();
+}
+
+async function redeem(itemId) {
+  const res = await api("/api/store/redeem", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item_id: parseInt(itemId, 10) }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    const m = data.message || { title: "مش دلوقتي", text: data.error };
+    showSheet("nothing", m.title, m.text);
+    return;
+  }
+  state.points = data.points;
+  const m = data.message || { title: "تم", text: "تم الاستبدال" };
+  showSheet(data.code ? "win" : "win", m.title, m.text);
+  await refresh();
+  await loadStore();
 }
 
 async function doTask(id) {

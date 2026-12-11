@@ -525,8 +525,12 @@ function renderGate() {
   }
 }
 
+let gateBusy = false;
+
 async function verifyGate() {
   const btn = $("gateContinue");
+  if (gateBusy) return;
+  gateBusy = true;
   if (btn) btn.disabled = true;
   try {
     const res = await api("/api/gate/verify", {
@@ -544,8 +548,24 @@ async function verifyGate() {
     renderGate();
     if (data.pass) await refresh();
   } finally {
+    gateBusy = false;
     if (btn) btn.disabled = false;
   }
+}
+
+/* رجع من القناة؟ بنعيد الفحص على طول من غير ما يقفل التطبيق ويفتحه */
+function gateRecheckOnReturn() {
+  const again = () => {
+    const g = state.gate || {};
+    if (!g.enabled || g.pass) return;
+    const screen = $("gateScreen");
+    if (!screen || !screen.classList.contains("is-open")) return;
+    verifyGate();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") again();
+  });
+  window.addEventListener("focus", again);
 }
 
 function renderActions() {
@@ -780,6 +800,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("withdrawForm").addEventListener("submit", submitWithdraw);
   $("inviteBtn").addEventListener("click", invite);
   $("gateContinue").addEventListener("click", verifyGate);
+  gateRecheckOnReturn();
 
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => go(t.dataset.view)));
   // لينك من البوت بيقدر يفتح على شاشة معيّنة: /?view=wallet

@@ -52,21 +52,6 @@
 
       <div class="action-row" id="actionRow" hidden></div>
 
-      <div class="card channels-card" id="channelsCard" hidden>
-        <b class="channels-title">قنوات لازم تشترك فيها</b>
-        <ul class="channels-list" id="playerChannels"></ul>
-      </div>
-
-      <div class="card invites-card">
-        <div class="invites-top">
-          <div>
-            <b>دعواتك</b>
-            <span class="invites-count"><span id="invites">0</span> من <span id="invitesNeed">3</span> — <span id="invitesHint">كل ما تكمّلهم تاخد لفة</span></span>
-          </div>
-          <button type="button" class="ghost-btn" id="inviteBtn">ابعت لينك الدعوة</button>
-        </div>
-        <div class="progress"><i id="invitesBar"></i></div>
-      </div>
     </section>
 
     <!-- ============ 2) المهام ============ -->
@@ -177,12 +162,33 @@
         <svg class="gate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M17.8 6.3a7.6 7.6 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         الاشتراك الإجباري
       </h2>
-      <p class="gate-sub">لازم تشترك في القنوات دي الأول، وبعدها دوس تحقق واكمل.</p>
+      <p class="gate-sub">فيه قنوات مننا لسه ما تابعتهاش. تابعها وارجع دوس تحقق — من غيرها اللف مش هيشتغل.</p>
       <ul class="gate-rows" id="gateRows"></ul>
       <p class="gate-note" id="gateNote" hidden></p>
       <button type="button" class="primary-btn gate-continue" id="gateContinue">
-        <span class="tick">&#10003;</span> تحقق واكمل
+        <span class="tick">&#10003;</span> تحققت، يلا نلف
       </button>
+    </div>
+  </div>
+
+  <!-- ============ شاشة القنوات: بتظهر قبل العجلة ============ -->
+  <div class="start-screen" id="startScreen">
+    <div class="start-inner">
+      <span class="start-badge">لفات زيادة</span>
+      <h2 class="start-title">قنوات تتابعها وتاخد لفات زيادة</h2>
+      <p class="start-sub">تابع القنوات اللي تحبها — كل قناة بتضيف لفة على رصيدك. مفيش إجبار، واللي مش عاجبك سيبه.</p>
+      <ul class="channels-list" id="playerChannels"></ul>
+      <div class="start-invites">
+        <div class="invites-top">
+          <div>
+            <b>دعواتك</b>
+            <span class="invites-count"><span id="invites">0</span> من <span id="invitesNeed">3</span> — <span id="invitesHint">كل ما تكمّلهم تاخد لفة</span></span>
+          </div>
+          <button type="button" class="ghost-btn" id="inviteBtn">ابعت لينك الدعوة</button>
+        </div>
+        <div class="progress"><i id="invitesBar"></i></div>
+      </div>
+      <button type="button" class="primary-btn start-go" id="startGo">يلا نلف</button>
     </div>
   </div>
 

@@ -19,6 +19,7 @@
 """
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -29,7 +30,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -86,7 +87,11 @@ settings = {
 }
 
 # الرسائل اللي بتظهر للاعب. {prize} بتتبدل باسم الجايزة.
-MESSAGE_KINDS = ["win", "points", "double", "nothing", "invite", "no_spins"]
+MESSAGE_KINDS = [
+    "win", "points", "double", "nothing", "invite", "no_spins",
+    "withdraw_paid", "withdraw_rejected",
+    "store_pending", "store_code", "store_delivered", "store_rejected", "store_out",
+]
 messages = {
     "win":      {"title": "مبروك", "text": "طلع لك: {prize}"},
     "points":   {"title": "مبروك", "text": "طلع لك: {prize}"},
@@ -94,7 +99,39 @@ messages = {
     "nothing":  {"title": "حظ أوفر", "text": "المرة الجاية تبقى أحسن"},
     "invite":   {"title": "خدت لفة", "text": "كمّلت دعواتك — لفة زيادة في العجلة"},
     "no_spins": {"title": "مش دلوقتي", "text": "خلصت لفاتك، سجّل دعوات أو خلّص مهمة"},
+    "withdraw_paid":     {"title": "تم الدفع", "text": "طلب سحب {amount} جنيه اتدفع. شكرًا ليك."},
+    "withdraw_rejected": {"title": "طلب السحب", "text": "طلب سحب {amount} جنيه ماتوافقش عليه، والمبلغ رجع لرصيدك."},
+    "store_pending":   {"title": "تم الطلب", "text": "طلبك «{item}» اتسجل، و{N} نقطة محفوظة لحد ما يتوافق عليه."},
+    "store_code":      {"title": "الكود بتاعك", "text": "كود «{item}»: {code}"},
+    "store_delivered": {"title": "تم التسليم", "text": "طلب «{item}» اتسلّم."},
+    "store_rejected":  {"title": "طلب مرفوض", "text": "طلب «{item}» ماتوافقش عليه، و{N} نقطة رجعتلك."},
+    "store_out":       {"title": "خلص", "text": "«{item}» خلص من المخزن."},
 }
+
+# ---------------------------------------------------------------------------
+# 1.c) قنوات الاشتراك الإجباري
+# ---------------------------------------------------------------------------
+# اللاعب لازم يكون مشترك في القنوات دي قبل ما يلف. القنوات نفسها بتتحفظ
+# مع باقي الحالة في قاعدة البيانات، فبتفضل موجودة بعد أي restart.
+
+channel_gate = {"enabled": False}
+forced_channels: list[dict] = []
+next_channel_id = 1
+
+# ---------------------------------------------------------------------------
+# 1.d) المتجر: استبدال النقاط بحاجات (كود جاهز أو طلب يدوي)
+# ---------------------------------------------------------------------------
+# كل عنصر: {id, title, desc, image, price, kind, stock, codes, visible}
+#   kind = "code"   → codes قائمة أكواد، وكل استبدال بياخد أول كود متستخدمش
+#   kind = "manual" → stock عدد محدود (أو -1 = مفتوح)، والأدمن هو اللي بيجهزه
+store_items: list[dict] = []
+redemptions: list[dict] = []
+next_item_id = 1
+next_redemption_id = 1
+next_withdrawal_id = 1
+MAX_IMAGE_CHARS = 400_000  # صورة مضغوطة من المتصفح (base64) — بتتخزن في قاعدة البيانات
+_CHANNEL_CACHE: dict[str, float] = {}
+CHANNEL_CACHE_SECONDS = 300
 
 # الجوايز: كل قطاع له اسم وقيمة ووزن (احتمال ظهوره).
 # القيمة معناها: cash = جنيه، points = نقاط، double = نسبة زيادة %، nothing = مفيش.
@@ -128,7 +165,17 @@ players: dict[str, dict] = {}
 
 def new_player(name: str = "لاعب") -> dict:
     """حالة لاعب جديد."""
-    return {"name": name, "balance": 46.5, "points": 340, "spins_left": 5, "invites": 1, "history": []}
+    return {
+        "name": name,
+        "balance": 46.5,
+        "points": 340,
+        "spins_left": 5,
+        "invites": 1,
+        "total_earned": 46.5,
+        "history": [],
+        "withdrawals": [],
+        "redemptions": [],
+    }
 
 
 players[DEMO_ID] = new_player("عمرو")
@@ -158,12 +205,20 @@ def _snapshot(note: str = "") -> dict:
         "tasks": tasks,
         "next_task_id": next_task_id,
         "players": players,
+        "forced_channels": forced_channels,
+        "channel_gate": channel_gate,
+        "next_channel_id": next_channel_id,
+        "store_items": store_items,
+        "redemptions": redemptions,
+        "next_item_id": next_item_id,
+        "next_redemption_id": next_redemption_id,
+        "next_withdrawal_id": next_withdrawal_id,
     }
 
 
 def _apply(data: dict) -> bool:
     """رجوع الحالة من صورة محفوظة (بعد restart أو restore)."""
-    global segments, tasks, next_task_id
+    global segments, tasks, next_task_id, store_items, redemptions, next_item_id, next_redemption_id, next_withdrawal_id
     if not isinstance(data, dict):
         return False
     for key, value in (data.get("settings") or {}).items():
@@ -183,6 +238,28 @@ def _apply(data: dict) -> bool:
     if isinstance(data.get("players"), dict) and data["players"]:
         players.clear()
         players.update(data["players"])
+    if isinstance(data.get("forced_channels"), list):
+        forced_channels.clear()
+        forced_channels.extend(data["forced_channels"])
+    if isinstance(data.get("channel_gate"), dict):
+        channel_gate["enabled"] = bool(data["channel_gate"].get("enabled"))
+    try:
+        next_channel_id = int(data.get("next_channel_id") or next_channel_id)
+    except (TypeError, ValueError):
+        pass
+    if isinstance(data.get("store_items"), list):
+        store_items.clear()
+        store_items.extend(data["store_items"])
+    if isinstance(data.get("redemptions"), list):
+        redemptions.clear()
+        redemptions.extend(data["redemptions"])
+    for key, target in (("next_item_id", "next_item_id"), ("next_redemption_id", "next_redemption_id"),
+                        ("next_withdrawal_id", "next_withdrawal_id")):
+        try:
+            if data.get(key):
+                globals()[target] = int(data[key])
+        except (TypeError, ValueError):
+            pass
     return True
 
 
@@ -393,10 +470,157 @@ def _pick_segment() -> int:
     return random.choices(range(len(segments)), weights=weights, k=1)[0]
 
 
-def _message(kind: str, prize: str = "") -> dict:
-    """نص الرسالة من الإعدادات، مع تبديل {prize}."""
+def _message(kind: str, prize: str = "", **extra) -> dict:
+    """نص الرسالة من الإعدادات، مع تبديل {prize} وأي حقل تاني زي {amount}."""
     m = messages.get(kind, {"title": "", "text": ""})
-    return {"title": m["title"], "text": m["text"].replace("{prize}", prize)}
+    text = m["text"].replace("{prize}", prize)
+    for key, value in extra.items():
+        text = text.replace("{" + key + "}", str(value))
+    return {"title": m["title"], "text": text}
+
+
+def _notify_player(user_id: str, text: str) -> bool:
+    """بنبعت رسالة للاعب نفسه على تليجرام (لو عنده رقم مستخدم حقيقي)."""
+    if not BOT_TOKEN or not user_id or not str(user_id).lstrip("-").isdigit():
+        return False
+    try:
+        res = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            data={"chat_id": user_id, "text": text, "disable_web_page_preview": "true"},
+            timeout=15,
+        )
+        if not res.ok:
+            print(f"[notify] تليجرام رفض: {res.status_code} {res.text[:160]}", flush=True)
+            return False
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"[notify] فشل الإرسال: {exc}", flush=True)
+        return False
+
+
+def _channel_ref(chat: str) -> str:
+    """تنضيف اسم القناة: @username أو رقم زي -100123، أو لينك t.me."""
+    chat = (chat or "").strip()
+    if not chat:
+        return ""
+    for prefix in ("https://", "http://"):
+        if chat.startswith(prefix):
+            chat = chat[len(prefix):]
+    if chat.startswith("t.me/"):
+        chat = chat[5:]
+    chat = chat.strip().strip("/")
+    if chat.startswith("@"):
+        return chat
+    if chat.lstrip("-").isdigit():
+        return chat
+    return "@" + chat
+
+
+def _tg_get_chat_member(chat: str, user_id: str) -> tuple[str, str]:
+    """بنسأل تليجرام: اللاعب ده مشترك في القناة؟
+
+    بيرجّع (الحالة، السبب)، والحالة واحدة من: member / not_member / config_error.
+    config_error معناها إن السؤال نفسه مش نافع (البوت مش أدمن مثلاً)، ودي مش
+    نفس معنى "مش مشترك".
+    """
+    if not BOT_TOKEN:
+        return "config_error", "توكن البوت مش متظبّط"
+    try:
+        res = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/getChatMember",
+            data={"chat_id": chat, "user_id": user_id},
+            timeout=15,
+        )
+        data = res.json()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[channels] فشل الاتصال بتليجرام: {exc}", flush=True)
+        return "config_error", "مش قادر أسأل تليجرام دلوقتي"
+
+    if not data.get("ok"):
+        desc = (data.get("description") or "").lower()
+        print(f"[channels] getChatMember رفض: {desc[:200]}", flush=True)
+        if any(k in desc for k in ("not enough rights", "member list is inaccessible",
+                                   "chat not found", "bot is not a member", "not a member")):
+            return "config_error", "البوت مش أدمن في القناة دي"
+        return "config_error", "مش قادر أتأكد من الاشتراك"
+
+    result = data.get("result") or {}
+    status = result.get("status", "")
+    if status in ("creator", "administrator", "member"):
+        return "member", ""
+    if status == "restricted":
+        return ("member" if result.get("is_member") is True else "not_member"), ""
+    return "not_member", ""
+
+
+def _uid_from_init_data(init_data: str | None) -> str:
+    """رقم المستخدم من initData موثّق، أو اللاعب التجريبي في وضع المعاينة."""
+    if not BOT_TOKEN:
+        return DEMO_ID
+    user = verify_init_data(init_data or "")
+    return str(user["id"]) if user and "id" in user else ""
+
+
+def _channel_kind(ch: dict) -> str:
+    return "open" if (ch.get("kind") or "verified") == "open" else "verified"
+
+
+def _channel_link(chat: str) -> str:
+    """لينك الاشتراك اللي بيظهر للاعب."""
+    chat = (chat or "").strip()
+    if chat.startswith("@"):
+        return f"https://t.me/{chat[1:]}"
+    return ""
+
+
+def _check_channel_gate(user_id: str) -> dict | None:
+    """لو شرط الاشتراك شغال واللاعب مش مشترك، بيرجّع رسالة رفض واضحة.
+
+    القنوات المفتوحة (kind=open) مش بتتحقق خالص — بتتعرض بس كلينكات اشتراك.
+    """
+    if not channel_gate.get("enabled") or not forced_channels:
+        return None
+
+    verified = [c for c in forced_channels if _channel_kind(c) == "verified"]
+    if not verified:
+        return None
+    if not BOT_TOKEN:
+        return None  # وضع المعاينة: مفيش تحقق ممكن
+
+    missing = []
+    for ch in verified:
+        key = f"{user_id}|{ch['chat']}"
+        if _CHANNEL_CACHE.get(key, 0) > time.time():
+            continue
+        status, why = _tg_get_chat_member(ch["chat"], user_id)
+        if status == "member":
+            _CHANNEL_CACHE[key] = time.time() + CHANNEL_CACHE_SECONDS
+            continue
+        if status == "config_error":
+            name = ch.get("title") or ch["chat"]
+            return {
+                "ok": False,
+                "need_setup": True,
+                "message": {
+                    "title": "مشكلة في الإعدادات",
+                    "text": f"مش قادر أتأكد من الاشتراك في «{name}». {why}. كلّم الأدمن.",
+                },
+            }
+        missing.append(ch)
+
+    if not missing:
+        return None
+
+    names = " و ".join(f"«{c.get('title') or c['chat']}»" for c in missing)
+    return {
+        "ok": False,
+        "need_join": [c["chat"] for c in missing],
+        "need_join_links": [_channel_link(c["chat"]) for c in missing],
+        "message": {
+            "title": "اشترك الأول",
+            "text": f"لازم تشترك في {names} الأول، وبعدها ارجع العب.",
+        },
+    }
 
 
 def admin_user(
@@ -437,18 +661,27 @@ def admin_user(
 # ---------------------------------------------------------------------------
 @app.get("/api/state")
 def get_state(state=Depends(current_player)):
+    state.setdefault("total_earned", state["balance"])
+    state.setdefault("withdrawals", [])
+    state.setdefault("redemptions", [])
     return {
         **state,
         "segments": [s["label"] for s in segments],
+        "segment_kinds": [s["kind"] for s in segments],
         "tasks": tasks,
         "invites_per_spin": settings["invites_per_spin"],
         "min_withdraw": settings["min_withdraw"],
         "messages": messages,
+        "channels": _player_channels(),
+        "store_count": len([i for i in store_items if i.get("visible", True)]),
     }
 
 
 @app.post("/api/spin")
-def spin(state=Depends(current_player)):
+def spin(state=Depends(current_player), x_telegram_init_data: str | None = Header(default=None)):
+    blocked = _check_channel_gate(_uid_from_init_data(x_telegram_init_data))
+    if blocked:
+        return blocked
     if state["spins_left"] <= 0:
         return {"ok": False, "message": _message("no_spins"), "error": _message("no_spins")["text"]}
 
@@ -458,6 +691,7 @@ def spin(state=Depends(current_player)):
 
     if seg["kind"] == "cash":
         state["balance"] += seg["value"]
+        state["total_earned"] = round(state.get("total_earned", 0) + seg["value"], 2)
         _log(state, "win", f"كسبت {seg['label']}", seg["value"])
     elif seg["kind"] == "points":
         state["points"] += seg["value"]
@@ -495,6 +729,7 @@ def do_task(task_id: int, state=Depends(current_player)):
         _log(state, "spin", f"خلصت «{task['title']}» +{task['reward_value']} لفة", 0)
     elif task["reward_kind"] == "money":
         state["balance"] += task["reward_value"]
+        state["total_earned"] = round(state.get("total_earned", 0) + task["reward_value"], 2)
         _log(state, "win", f"خلصت «{task['title']}»", task["reward_value"])
     else:
         state["points"] += task["reward_value"]
@@ -520,25 +755,246 @@ def invite(state=Depends(current_player)):
     return {"ok": True, "got_spin": False, "invites": state["invites"], "spins_left": state["spins_left"]}
 
 
+def _player_channels() -> list[dict]:
+    """القنوات اللي بتتعرض للاعب في التطبيق."""
+    if not channel_gate.get("enabled"):
+        return []
+    return [
+        {
+            "id": c["id"],
+            "title": c.get("title") or c["chat"],
+            "chat": c["chat"],
+            "kind": _channel_kind(c),
+            "link": _channel_link(c["chat"]),
+        }
+        for c in forced_channels
+    ]
+
+
 class Withdraw(BaseModel):
     amount: float
     method: str = "فودافون كاش"
+    phone: str = ""
 
 
 @app.post("/api/withdraw")
-def withdraw(req: Withdraw, state=Depends(current_player)):
+def withdraw(req: Withdraw, state=Depends(current_player),
+             x_telegram_init_data: str | None = Header(default=None)):
+    """طلب سحب: المبلغ بيتحجز من الرصيد، والأدمن هو اللي بيوافق ويدفع بره التطبيق.
+
+    مفيش أي تحويل أوتوماتيك ومفيش أي بوابة دفع — السيرفر بيسجل الطلب والقرار بس.
+    """
+    global next_withdrawal_id
+    blocked = _check_channel_gate(_uid_from_init_data(x_telegram_init_data))
+    if blocked:
+        return blocked
     if req.amount < settings["min_withdraw"]:
         return {"ok": False, "error": f"أقل مبلغ للسحب {settings['min_withdraw']} جنيه"}
     if req.amount > state["balance"]:
         return {"ok": False, "error": "المبلغ أكبر من رصيدك"}
 
-    state["balance"] -= req.amount
+    state.setdefault("withdrawals", [])
+    state["balance"] = round(state["balance"] - req.amount, 2)
+    rec = {
+        "id": next_withdrawal_id,
+        "amount": round(req.amount, 2),
+        "method": req.method,
+        "phone": (req.phone or "").strip(),
+        "status": "pending",
+        "at": time.strftime("%Y-%m-%d %H:%M"),
+        "decided_at": "",
+    }
+    next_withdrawal_id += 1
+    state["withdrawals"].insert(0, rec)
     _log(state, "withdraw", f"طلب سحب {req.amount:g} جنيه — {req.method}", -req.amount)
-    _persist("withdraw")
+    _persist("withdraw-request")
     return {
         "ok": True,
-        "message": f"اتسجل طلب سحب {req.amount:g} جنيه على {req.method}. هيتم الرد عليك على نفس الرقم.",
+        "message": f"اتسجل طلب سحب {req.amount:g} جنيه على {req.method}. هيتوافق عليه ويتدفع، وهيوصلك إشعار على تليجرام.",
         "balance": state["balance"],
+        "request": rec,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2.b) المتجر: استبدال النقاط
+# ---------------------------------------------------------------------------
+def _stock_left(item: dict) -> int:
+    """المخزون المتاح: لعنصر كود = الأكواد اللي متستخدمتش، ولليدوي = stock."""
+    if item.get("kind") == "code":
+        return len([c for c in item.get("codes", []) if not c.get("used_by")])
+    stock = int(item.get("stock", -1))
+    return stock if stock >= 0 else 999999
+
+
+# صور المتجر بتتخزن في سطر لوحدها في قاعدة البيانات (مش جوه حالة اللعبة)،
+# وبتتقدم من endpoint لوحده مع كاش طويل عشان الحالة تفضل صغيرة على الموبايل.
+_image_memory: dict[int, tuple[str, str]] = {}
+
+
+def _split_data_url(data_url: str) -> tuple[str, str]:
+    """data:image/jpeg;base64,.... → (الميم تايب، البيس64)."""
+    data_url = (data_url or "").strip()
+    if not data_url.startswith("data:") or "," not in data_url:
+        return "", ""
+    head, b64 = data_url.split(",", 1)
+    mime = head[5:].split(";")[0] or "image/jpeg"
+    if not mime.startswith("image/"):
+        return "", ""
+    return mime, b64
+
+
+def _save_item_image(item_id: int, data_url: str) -> str:
+    """بنحفظ الصورة ونرجّع رقم إصدار قصير (للكاش بستينج)."""
+    mime, b64 = _split_data_url(data_url)
+    if not b64:
+        return ""
+    version = hashlib.sha256(b64.encode()).hexdigest()[:8]
+    if store.enabled():
+        try:
+            store.save_item_image(item_id, mime, b64)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[store] فشل حفظ الصورة: {exc}", flush=True)
+            _image_memory[item_id] = (mime, b64)
+    else:
+        _image_memory[item_id] = (mime, b64)
+    return version
+
+
+def _drop_item_image(item_id: int):
+    _image_memory.pop(item_id, None)
+    if store.enabled():
+        try:
+            store.delete_item_image(item_id)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[store] فشل مسح الصورة: {exc}", flush=True)
+
+
+@app.get("/api/store/image/{item_id}")
+def store_image(item_id: int):
+    """صورة عنصر المتجر. كاش طويل لأن اللينك فيه رقم الإصدار."""
+    got = None
+    if store.enabled():
+        try:
+            got = store.get_item_image(item_id)
+        except Exception:  # noqa: BLE001
+            got = None
+    if not got:
+        got = _image_memory.get(item_id)
+    if not got:
+        raise HTTPException(status_code=404, detail="مفيش صورة")
+    mime, b64 = got
+    try:
+        raw = base64.b64decode(b64)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=404, detail="الصورة مش سليمة")
+    return Response(
+        content=raw,
+        media_type=mime,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+def _item_public(item: dict) -> dict:
+    image = ""
+    if item.get("has_image"):
+        image = f"/api/store/image/{item['id']}?v={item.get('image_version', '1')}"
+    return {
+        "id": item["id"],
+        "title": item["title"],
+        "desc": item.get("desc", ""),
+        "image": image,
+        "price": int(item.get("price", 0)),
+        "kind": item.get("kind", "manual"),
+        "stock_left": _stock_left(item),
+    }
+
+
+@app.get("/api/store")
+def get_store(state=Depends(current_player)):
+    state.setdefault("redemptions", [])
+    return {
+        "items": [_item_public(i) for i in store_items if i.get("visible", True)],
+        "points": state["points"],
+        "redemptions": state["redemptions"][:10],
+    }
+
+
+class RedeemIn(BaseModel):
+    item_id: int
+
+
+@app.post("/api/store/redeem")
+def redeem(body: RedeemIn, state=Depends(current_player),
+           x_telegram_init_data: str | None = Header(default=None)):
+    """استبدال نقاط: النقاط بتتحجز على طول.
+
+    - عنصر كود: أول كود متستخدمش بيتبعت للاعب على تليجرام على طول.
+    - عنصر يدوي: الطلب بيفضل مستني موافقة الأدمن (رفض = رجوع النقاط).
+    """
+    global next_redemption_id
+    blocked = _check_channel_gate(_uid_from_init_data(x_telegram_init_data))
+    if blocked:
+        return blocked
+
+    item = next((i for i in store_items if i["id"] == body.item_id), None)
+    if not item or not item.get("visible", True):
+        return {"ok": False, "error": "العنصر ده مش موجود"}
+
+    uid = _uid_from_init_data(x_telegram_init_data) or DEMO_ID
+    price = int(item.get("price", 0))
+    if state["points"] < price:
+        return {"ok": False, "error": "نقاطك مش كفاية للاستبدال ده"}
+    if _stock_left(item) <= 0:
+        return {"ok": False, "message": _message("store_out", item=item["title"]),
+                "error": "خلص من المخزن"}
+
+    state.setdefault("redemptions", [])
+    state["points"] -= price
+
+    rec = {
+        "id": next_redemption_id,
+        "item_id": item["id"],
+        "item_title": item["title"],
+        "user_id": uid,
+        "user_name": state.get("name", ""),
+        "points": price,
+        "status": "pending",
+        "code": "",
+        "at": time.strftime("%Y-%m-%d %H:%M"),
+        "decided_at": "",
+    }
+    next_redemption_id += 1
+
+    message = None
+    if item.get("kind") == "code":
+        for c in item.get("codes", []):
+            if not c.get("used_by"):
+                c["used_by"] = uid
+                c["used_at"] = rec["at"]
+                c["redemption_id"] = rec["id"]
+                rec["code"] = c["code"]
+                break
+        rec["status"] = "delivered"
+        rec["decided_at"] = rec["at"]
+        message = _message("store_code", item=item["title"], code=rec["code"])
+        _notify_player(uid, f"{message['title']}\n{message['text']}")
+    else:
+        if int(item.get("stock", -1)) > 0:
+            item["stock"] = int(item["stock"]) - 1
+        message = _message("store_pending", item=item["title"], N=price)
+        _notify_player(uid, f"{message['title']}\n{message['text']}")
+
+    state["redemptions"].insert(0, rec)
+    _log(state, "store", f"استبدال «{item['title']}» بـ {price} نقطة", -price)
+    _persist("store-redeem")
+    return {
+        "ok": True,
+        "message": message,
+        "points": state["points"],
+        "request": rec,
+        "code": rec["code"],
+        "stock_left": _stock_left(item),
     }
 
 
@@ -560,6 +1016,11 @@ def admin_config(user=Depends(admin_user)):
                      "points": p["points"], "spins_left": p["spins_left"], "invites": p["invites"]}
                     for pid, p in list(players.items())[:10]],
         "me": {"id": str(user.get("id", "")), "name": user.get("first_name") or user.get("username") or ""},
+        "channels": forced_channels,
+        "channel_gate": channel_gate,
+        "withdrawals": _all_withdrawals(),
+        "store_items": [_admin_item(i) for i in store_items],
+        "redemptions": _all_redemptions(),
         "admin_events": admin_events,
     }
 
@@ -616,6 +1077,270 @@ def admin_messages(body: MessagesIn, user=Depends(admin_user)):
             messages[kind] = {"title": msg.title.strip(), "text": msg.text.strip()}
     _persist("admin-messages")
     return {"ok": True, "messages": messages}
+
+
+class ChannelIn(BaseModel):
+    chat: str
+    title: str = ""
+    kind: Literal["verified", "open"] = "verified"
+
+
+@app.post("/api/admin/channels")
+def admin_add_channel(body: ChannelIn, user=Depends(admin_user)):
+    """إضافة قناة اشتراك إجباري: @username أو رقم القناة.
+
+    kind = verified → البوت بيتأكد من الاشتراك بـ getChatMember (لازم يكون أدمن)
+    kind = open     → التطبيق بيعرض زرار اشتراك وبس، من غير أي تحقق
+    """
+    global next_channel_id
+    chat = _channel_ref(body.chat)
+    if not chat:
+        raise HTTPException(status_code=400, detail="اكتب @اسم القناة أو رقمها")
+    if any(c["chat"].lower() == chat.lower() for c in forced_channels):
+        raise HTTPException(status_code=400, detail="القناة دي مضافة خلاص")
+    forced_channels.append({
+        "id": next_channel_id,
+        "chat": chat,
+        "title": (body.title or "").strip() or chat,
+        "kind": body.kind,
+    })
+    next_channel_id += 1
+    _persist("admin-channel-add")
+    return {"ok": True, "channels": forced_channels}
+
+
+@app.delete("/api/admin/channels/{channel_id}")
+def admin_delete_channel(channel_id: int, user=Depends(admin_user)):
+    for i, ch in enumerate(forced_channels):
+        if ch["id"] == channel_id:
+            forced_channels.pop(i)
+            _CHANNEL_CACHE.clear()
+            _persist("admin-channel-del")
+            return {"ok": True, "channels": forced_channels}
+    raise HTTPException(status_code=404, detail="القناة مش موجودة")
+
+
+class GateIn(BaseModel):
+    enabled: bool
+
+
+@app.post("/api/admin/channel-gate")
+def admin_channel_gate(body: GateIn, user=Depends(admin_user)):
+    """فتح/قفل شرط الاشتراك في القنوات."""
+    channel_gate["enabled"] = bool(body.enabled)
+    _persist("admin-channel-gate")
+    return {"ok": True, "channel_gate": channel_gate}
+
+
+# ---------------------------------------------------------------------------
+# 3.b) إدارة طلبات السحب
+# ---------------------------------------------------------------------------
+class WithdrawDecision(BaseModel):
+    action: Literal["approve", "paid", "reject"] = "approve"
+
+
+@app.post("/api/admin/withdrawals/{wid}/decision")
+def admin_withdraw_decision(wid: int, body: WithdrawDecision, user=Depends(admin_user)):
+    """قرار الأدمن على طلب سحب. الدفع نفسه بيحصل بره التطبيق — هنا بنسجل بس."""
+    for pid, player in players.items():
+        for w in player.get("withdrawals", []):
+            if w["id"] != wid:
+                continue
+            if w["status"] in ("paid", "rejected"):
+                return {"ok": False, "error": "الطلب ده اتقفل خلاص"}
+            if body.action == "approve":
+                w["status"] = "approved"
+            elif body.action == "paid":
+                w["status"] = "paid"
+            elif body.action == "reject":
+                w["status"] = "rejected"
+                player["balance"] = round(player["balance"] + w["amount"], 2)
+                _log(player, "withdraw", f"طلب سحب {w['amount']:g} جنيه اترفض — رجع للرصيد", w["amount"])
+                m = _message("withdraw_rejected", amount=f"{w['amount']:g}")
+                _notify_player(pid, f"{m['title']}\n{m['text']}")
+            w["decided_at"] = time.strftime("%Y-%m-%d %H:%M")
+            if body.action == "paid":
+                m = _message("withdraw_paid", amount=f"{w['amount']:g}")
+                _notify_player(pid, f"{m['title']}\n{m['text']}")
+            _persist("admin-withdraw")
+            return {"ok": True, "withdrawal": w, "balance": player["balance"]}
+    raise HTTPException(status_code=404, detail="الطلب مش موجود")
+
+
+# ---------------------------------------------------------------------------
+# 3.c) إدارة المتجر (عناصر + طلبات استبدال)
+# ---------------------------------------------------------------------------
+def _mask_code(code: str) -> str:
+    """الكود مش بيظهر كامل في اللوحة بعد ما يتخزن."""
+    code = code or ""
+    if len(code) <= 4:
+        return "•" * len(code)
+    return "•" * (len(code) - 4) + code[-4:]
+
+
+def _admin_item(item: dict) -> dict:
+    codes = item.get("codes", [])
+    data = {k: v for k, v in item.items() if k not in ("codes", "image")}
+    if item.get("has_image"):
+        data["image_url"] = f"/api/store/image/{item['id']}?v={item.get('image_version', '1')}"
+    data["codes_left"] = _stock_left(item)
+    data["codes_total"] = len(codes)
+    data["codes_preview"] = [
+        {"masked": _mask_code(c.get("code", "")), "used": bool(c.get("used_by")), "at": c.get("used_at", "")}
+        for c in codes[:30]
+    ]
+    return data
+
+
+def _all_withdrawals() -> list[dict]:
+    out = []
+    for pid, player in players.items():
+        for w in player.get("withdrawals", []):
+            out.append({**w, "user_id": pid, "user_name": player.get("name", "")})
+    out.sort(key=lambda x: x["id"], reverse=True)
+    return out[:50]
+
+
+def _all_redemptions() -> list[dict]:
+    out = []
+    for pid, player in players.items():
+        for r in player.get("redemptions", []):
+            out.append({**r, "user_id": pid, "user_name": player.get("name", "")})
+    out.sort(key=lambda x: x["id"], reverse=True)
+    return out[:50]
+
+
+class ItemIn(BaseModel):
+    title: str
+    desc: str = ""
+    image: str = ""
+    price: int = 100
+    kind: Literal["code", "manual"] = "manual"
+    stock: int = -1
+    codes: str = ""
+
+
+@app.post("/api/admin/store/items")
+def admin_add_item(body: ItemIn, user=Depends(admin_user)):
+    """إضافة عنصر للمتجر. لو نوعه كود: الأكواد بتتلزق سطر لكل كود."""
+    global next_item_id
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="اكتب اسم العنصر")
+    image = (body.image or "").strip()
+    if len(image) > MAX_IMAGE_CHARS:
+        raise HTTPException(status_code=400, detail="الصورة كبيرة — صوّرها تاني أو صغّرها")
+    codes = []
+    if body.kind == "code":
+        codes = [c.strip() for c in (body.codes or "").splitlines() if c.strip()]
+        if not codes:
+            raise HTTPException(status_code=400, detail="لازم تلزق الأكواد، كود في كل سطر")
+    item = {
+        "id": next_item_id,
+        "title": title,
+        "desc": (body.desc or "").strip(),
+        "has_image": False,
+        "image_version": "",
+        "price": max(1, int(body.price)),
+        "kind": body.kind,
+        "stock": int(body.stock),
+        "visible": True,
+        "created_at": time.strftime("%Y-%m-%d %H:%M"),
+        "codes": [{"code": c, "used_by": None, "used_at": "", "redemption_id": None} for c in codes],
+    }
+    next_item_id += 1
+    store_items.append(item)
+    if image:
+        version = _save_item_image(item["id"], image)
+        if version:
+            item["has_image"] = True
+            item["image_version"] = version
+    _persist("admin-item-add")
+    return {"ok": True, "item": _admin_item(item)}
+
+
+class ItemPatch(BaseModel):
+    title: str | None = None
+    desc: str | None = None
+    image: str | None = None
+    price: int | None = None
+    stock: int | None = None
+    visible: bool | None = None
+    add_codes: str = ""
+
+
+@app.patch("/api/admin/store/items/{item_id}")
+def admin_edit_item(item_id: int, body: ItemPatch, user=Depends(admin_user)):
+    item = next((i for i in store_items if i["id"] == item_id), None)
+    if not item:
+        raise HTTPException(status_code=404, detail="العنصر مش موجود")
+    if body.title is not None and body.title.strip():
+        item["title"] = body.title.strip()
+    if body.desc is not None:
+        item["desc"] = body.desc.strip()
+    if body.image is not None and body.image.strip():
+        if len(body.image) > MAX_IMAGE_CHARS:
+            raise HTTPException(status_code=400, detail="الصورة كبيرة")
+        version = _save_item_image(item["id"], body.image)
+        if version:
+            item["has_image"] = True
+            item["image_version"] = version
+    if body.price is not None:
+        item["price"] = max(1, int(body.price))
+    if body.stock is not None:
+        item["stock"] = int(body.stock)
+    if body.visible is not None:
+        item["visible"] = bool(body.visible)
+    if body.add_codes:
+        new_codes = [c.strip() for c in body.add_codes.splitlines() if c.strip()]
+        existing = {c["code"] for c in item.get("codes", [])}
+        for c in new_codes:
+            if c not in existing:
+                item.setdefault("codes", []).append({"code": c, "used_by": None, "used_at": "", "redemption_id": None})
+    _persist("admin-item-edit")
+    return {"ok": True, "item": _admin_item(item)}
+
+
+@app.delete("/api/admin/store/items/{item_id}")
+def admin_delete_item(item_id: int, user=Depends(admin_user)):
+    for i, item in enumerate(store_items):
+        if item["id"] == item_id:
+            store_items.pop(i)
+            _drop_item_image(item_id)
+            _persist("admin-item-del")
+            return {"ok": True, "items": [_admin_item(x) for x in store_items]}
+    raise HTTPException(status_code=404, detail="العنصر مش موجود")
+
+
+class RedeemDecision(BaseModel):
+    action: Literal["approve", "deliver", "reject"] = "approve"
+
+
+@app.post("/api/admin/store/redemptions/{rid}/decision")
+def admin_redeem_decision(rid: int, body: RedeemDecision, user=Depends(admin_user)):
+    """قرار الأدمن على طلب استبدال. الرفض بيرجّع النقاط."""
+    for pid, player in players.items():
+        for r in player.get("redemptions", []):
+            if r["id"] != rid:
+                continue
+            if r["status"] == "rejected":
+                return {"ok": False, "error": "الطلب ده اترفض خلاص"}
+            if body.action == "reject":
+                r["status"] = "rejected"
+                player["points"] += r["points"]
+                _log(player, "store", f"طلب «{r['item_title']}» اترفض — رجعت {r['points']} نقطة", r["points"])
+                m = _message("store_rejected", item=r["item_title"], N=r["points"])
+                _notify_player(pid, f"{m['title']}\n{m['text']}")
+            elif body.action == "approve":
+                r["status"] = "approved"
+            else:
+                r["status"] = "delivered"
+                m = _message("store_delivered", item=r["item_title"])
+                _notify_player(pid, f"{m['title']}\n{m['text']}")
+            r["decided_at"] = time.strftime("%Y-%m-%d %H:%M")
+            _persist("admin-redeem")
+            return {"ok": True, "redemption": r, "points": player["points"]}
+    raise HTTPException(status_code=404, detail="الطلب مش موجود")
 
 
 class NewTask(BaseModel):

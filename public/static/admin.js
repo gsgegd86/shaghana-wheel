@@ -93,26 +93,15 @@ function render() {
       </li>`).join("")
     : `<li><span class="t-meta">مفيش محاولات</span></li>`;
 
-  $("segmentList").innerHTML = config.segments
-    .map(
-      (seg, i) => `<li class="seg-row">
-        <div class="seg-top">
-          <input type="text" value="${seg.label}" data-label="${i}" aria-label="اسم الجايزة" />
-          <span class="pct" data-pct="${i}">${seg.percent}%</span>
-        </div>
-        <div class="seg-bottom">
-          <label>القيمة (${seg.kind_text})
-            <input type="number" min="0" step="1" value="${seg.value}" data-value="${i}" inputmode="numeric" />
-          </label>
-          <label>الوزن
-            <input type="number" min="0" step="1" value="${seg.weight}" data-weight="${i}" inputmode="numeric" />
-          </label>
-        </div>
-      </li>`
-    )
-    .join("");
-  document.querySelectorAll("[data-weight]").forEach((inp) => inp.addEventListener("input", recalcPercents));
-  recalcPercents();
+  PALETTE = config.segment_palette || [];
+  segDraft = (config.segments || []).map((x, i) => ({
+    label: x.label,
+    kind: x.kind,
+    value: x.value,
+    weight: x.weight,
+    color: x.color || (PALETTE[i] && PALETTE[i].hex) || "#1F9D5A",
+  }));
+  renderSegDraft();
 
   $("messageList").innerHTML = (config.message_kinds || [])
     .map((kind) => {
@@ -174,8 +163,75 @@ function render() {
     })
   );
 
+  renderProofs();
   renderActionButtons();
   renderExtras();
+}
+
+/* ---------------- إثباتات المهام ---------------- */
+const PROOF_STATUS = { pending: "مستني المراجعة", approved: "مقبول", rejected: "مرفوض", reopened: "اتفتح تاني" };
+
+function renderProofs() {
+  const list = $("proofsList");
+  if (!list) return;
+  const rows = (config.proofs || []).slice().reverse();
+  list.innerHTML = rows.length
+    ? rows
+        .map(
+          (p) => `<li class="stacked">
+            <div class="stack-head">
+              <span class="t-title">${p.task_title}</span>
+              <span class="status st-${p.status}">${PROOF_STATUS[p.status] || p.status}</span>
+            </div>
+            <span class="t-meta">${p.user_name || p.user_id} · <span dir="ltr">${p.at}</span> · محاولة ${p.attempts}</span>
+            ${p.image_url ? `<img class="proof-img" src="${p.image_url}" alt="إثبات" loading="lazy" />` : ""}
+            ${p.reason ? `<span class="t-meta">السبب: ${p.reason}</span>` : ""}
+            ${p.status === "pending"
+              ? `<input class="reason-input" id="preason-${p.id}" type="text" placeholder="سبب الرفض (لو هترفض)" />
+                 <div class="row-actions">
+                   <button type="button" class="mini-btn ok" data-pact="approve" data-pid="${p.id}">موافقة</button>
+                   <button type="button" class="mini-btn no" data-pact="reject" data-pid="${p.id}">رفض</button>
+                 </div>`
+              : `<div class="row-actions">
+                   <button type="button" class="mini-btn" data-preopen="${p.id}">افتح محاولة</button>
+                 </div>`}
+          </li>`
+        )
+        .join("")
+    : `<li><span class="t-meta">مفيش إثباتات</span></li>`;
+
+  list.querySelectorAll("[data-pact]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const msg = $("proofsMsg");
+      const act = b.dataset.pact;
+      const reasonEl = document.getElementById("preason-" + b.dataset.pid);
+      const reason = reasonEl ? reasonEl.value.trim() : "";
+      if (act === "reject" && !reason) {
+        msg.className = "form-msg err";
+        msg.textContent = "اكتب سبب الرفض — اللاعب هيشوفه.";
+        return;
+      }
+      if (act === "approve" && !confirm("قبول الإثبات هيصرف المكافأة للاعب. تمام؟")) return;
+      try {
+        await api(`/api/admin/proofs/${b.dataset.pid}/decision`, {
+          method: "POST",
+          body: JSON.stringify({ action: act, reason }),
+        });
+        msg.className = "form-msg ok";
+        msg.textContent = "اتسجل القرار ✅";
+        await load();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+    })
+  );
+  list.querySelectorAll("[data-preopen]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api(`/api/admin/proofs/${b.dataset.preopen}/reopen`, { method: "POST", body: "{}" });
+      await load();
+    })
+  );
 }
 
 /* ---------------- أزرار المكافآت ---------------- */
@@ -225,14 +281,126 @@ function renderActionButtons() {
   );
 }
 
+/* ---------------- محرر قطاعات العجلة ---------------- */
+let segDraft = [];
+const SEG_KINDS = [
+  ["cash", "فلوس (جنيه)"],
+  ["spin", "لفة إضافية"],
+  ["points", "نقاط"],
+  ["nothing", "حظ أوفر"],
+  ["double", "دبل نقاط (٪)"],
+];
+
+var PALETTE = [];
+
+function segSwatches(i, current) {
+  return PALETTE.map(
+    (c) => `<button type="button" class="swatch${c.hex.toUpperCase() === String(current).toUpperCase() ? " on" : ""}"
+      style="--sw:${c.hex}" data-scolor="${i}" data-hex="${c.hex}" title="${c.name}" aria-label="${c.name}"></button>`
+  ).join("");
+}
+
+function renderSegDraft() {
+  const list = $("segmentList");
+  if (!list) return;
+  list.innerHTML = segDraft
+    .map(
+      (seg, i) => `<li class="seg-row">
+        <div class="seg-top">
+          <span class="seg-dot" style="--sw:${seg.color}"></span>
+          <input type="text" value="${seg.label}" data-slabel="${i}" aria-label="اسم الجايزة" />
+          <span class="pct" data-pct="${i}">0%</span>
+          <button type="button" class="mini-btn no" data-sdel="${i}" aria-label="حذف القطاع">حذف</button>
+        </div>
+        <div class="seg-colors">
+          <span class="seg-colors-label">اللون</span>
+          <div class="swatch-row">${segSwatches(i, seg.color)}
+            <label class="swatch custom" style="--sw:${seg.color}" title="لون تاني">
+              <input type="color" value="${seg.color}" data-shex="${i}" aria-label="لون مخصص" />
+            </label>
+          </div>
+        </div>
+        <div class="seg-bottom">
+          <label>النوع
+            <select data-skind="${i}">
+              ${SEG_KINDS.map(([v, t]) => `<option value="${v}" ${seg.kind === v ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </label>
+          <label>القيمة
+            <input type="number" min="0" step="1" value="${seg.value}" data-svalue="${i}" inputmode="numeric" />
+          </label>
+          <label>الوزن
+            <input type="number" min="0" step="0.01" value="${seg.weight}" data-sweight="${i}" inputmode="decimal" />
+          </label>
+        </div>
+      </li>`
+    )
+    .join("");
+
+  list.querySelectorAll("[data-scolor]").forEach((el) =>
+    el.addEventListener("click", () => {
+      segDraft[+el.dataset.scolor].color = el.dataset.hex;
+      renderSegDraft();
+      recalcPercents();
+    })
+  );
+  list.querySelectorAll("[data-shex]").forEach((el) =>
+    el.addEventListener("input", () => {
+      segDraft[+el.dataset.shex].color = el.value;
+      const dot = el.closest(".seg-row") && el.closest(".seg-row").querySelector(".seg-dot");
+      if (dot) dot.style.setProperty("--sw", el.value);
+    })
+  );
+  list.querySelectorAll("[data-slabel]").forEach((el) =>
+    el.addEventListener("input", () => (segDraft[+el.dataset.slabel].label = el.value))
+  );
+  list.querySelectorAll("[data-skind]").forEach((el) =>
+    el.addEventListener("change", () => (segDraft[+el.dataset.skind].kind = el.value))
+  );
+  list.querySelectorAll("[data-svalue]").forEach((el) =>
+    el.addEventListener("input", () => {
+      segDraft[+el.dataset.svalue].value = parseFloat(el.value) || 0;
+      recalcPercents();
+    })
+  );
+  list.querySelectorAll("[data-sweight]").forEach((el) =>
+    el.addEventListener("input", () => {
+      segDraft[+el.dataset.sweight].weight = parseFloat(el.value) || 0;
+      recalcPercents();
+    })
+  );
+  list.querySelectorAll("[data-sdel]").forEach((el) =>
+    el.addEventListener("click", () => {
+      if (segDraft.length <= 2) {
+        alert("لازم يكون فيه قطاعين على الأقل");
+        return;
+      }
+      if (!confirm("حذف القطاع ده من العجلة؟")) return;
+      segDraft.splice(+el.dataset.sdel, 1);
+      renderSegDraft();
+    })
+  );
+  recalcPercents();
+}
+
+$("addSegmentBtn").addEventListener("click", () => {
+  if (segDraft.length >= 16) {
+    alert("أقصى عدد قطاعات 16");
+    return;
+  }
+  segDraft.push({ label: "جايزة جديدة", kind: "cash", value: 5, weight: 1 });
+  renderSegDraft();
+});
+
 function recalcPercents() {
-  const inputs = [...document.querySelectorAll("[data-weight]")];
-  const total = inputs.reduce((sum, i) => sum + Math.max(0, parseFloat(i.value) || 0), 0) || 1;
-  inputs.forEach((inp) => {
-    const pct = (Math.max(0, parseFloat(inp.value) || 0) / total) * 100;
-    document.querySelector(`[data-pct="${inp.dataset.weight}"]`).textContent = `${pct.toFixed(1)}%`;
+  const total = segDraft.reduce((sum, x) => sum + Math.max(0, x.weight || 0), 0) || 1;
+  document.querySelectorAll("[data-pct]").forEach((el, i) => {
+    const seg = segDraft[i];
+    if (!seg) return;
+    el.textContent = `${((Math.max(0, seg.weight || 0) / total) * 100).toFixed(1)}%`;
   });
-  $("weightTotal").textContent = "100%";
+  const totalEl = $("weightTotal");
+  if (totalEl) totalEl.textContent = `${segDraft.reduce((a, x) => a + Math.max(0, x.weight || 0), 0).toFixed(2)}`;
 }
 
 async function load() {
@@ -388,15 +556,10 @@ $("settingsForm").addEventListener("submit", async (e) => {
 $("segmentsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("segmentsMsg");
-  const segs = [...document.querySelectorAll("[data-label]")].map((labelInput, i) => ({
-    label: labelInput.value,
-    value: parseFloat(document.querySelector(`[data-value="${i}"]`).value) || 0,
-    weight: parseFloat(document.querySelector(`[data-weight="${i}"]`).value) || 0,
-  }));
   try {
-    await api("/api/admin/segments", { method: "POST", body: JSON.stringify({ segments: segs }) });
+    await api("/api/admin/segments", { method: "POST", body: JSON.stringify({ segments: segDraft }) });
     msg.className = "form-msg ok";
-    msg.textContent = "الجوايز اتحدثت — العجلة هتستخدمها من أول لفة ✅";
+    msg.textContent = "العجلة اتحدثت ✅ — هتستخدم من أول لفة";
     await load();
   } catch (err) {
     msg.className = "form-msg err";
@@ -481,6 +644,23 @@ $("channelForm").addEventListener("submit", async (e) => {
   }
 });
 
+function syncTaskFields() {
+  const isSub = newType === "subscribe";
+  $("taskChannelField").hidden = !isSub;
+  $("taskKindHint").textContent = isSub
+    ? "مهمة الاشتراك بتتحقق من تليجرام نفسها: البوت لازم يكون أدمن في القناة."
+    : newType === "proof"
+      ? "السكرين: اللاعب بيبعت الصورة للبوت، وإنت بتراجعها هنا."
+      : "المهمة دي بتتأكد من كلام اللاعب بس (تحميل/تفاعل) — مفيش تحقق آلي.";
+}
+document.querySelectorAll("#typeChips .chip").forEach((c) =>
+  c.addEventListener("click", () => {
+    newType = c.dataset.type;
+    syncTaskFields();
+  })
+);
+syncTaskFields();
+
 $("taskForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("taskMsg");
@@ -492,6 +672,7 @@ $("taskForm").addEventListener("submit", async (e) => {
         type: newType,
         reward_kind: newReward,
         reward_value: parseFloat($("taskValue").value) || 1,
+        channel: $("taskChannel").value.trim(),
       }),
     });
     $("taskTitle").value = "";

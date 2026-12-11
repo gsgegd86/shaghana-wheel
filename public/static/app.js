@@ -32,7 +32,26 @@ async function api(path, options = {}) {
     showGate();
     throw new Error("unauthorized");
   }
+  if (res.status === 503) {
+    // البيانات مش محمّلة على السيرفر: منعرضش أصفار كدب، بنقول المشكلة بصراحة
+    showStateDown();
+    throw new Error("state_down");
+  }
   return res;
+}
+
+function showStateDown() {
+  if (document.getElementById("stateDown")) return;
+  const el = document.createElement("div");
+  el.id = "stateDown";
+  el.className = "gate";
+  el.innerHTML = '<div class="gate-card">' +
+    '<span class="brand-mark">ش</span>' +
+    '<h2>مشكلة مؤقتة</h2>' +
+    '<p>مش قادرين نحمّل بياناتك دلوقتي، ومفيش أي حاجة هتتغير لحد ما ترجع.</p>' +
+    '<button class="primary-btn" type="button" onclick="location.reload()">جرّب تاني</button>' +
+    '</div>';
+  document.body.appendChild(el);
 }
 
 function showGate() {

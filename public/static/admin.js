@@ -91,11 +91,27 @@ function render() {
           <button type="button" class="mini-btn" data-adj-add="${p.id}">زوّد</button>
           <button type="button" class="mini-btn no" data-adj-sub="${p.id}">خصم</button>
         </div>
+        <div class="p-ban">
+          ${
+            p.banned
+              ? `<span class="ban-badge">موقوف</span>
+                 <span class="ban-why">${p.ban_reason || ""}</span>
+                 <button type="button" class="mini-btn" data-unban="${p.id}">فك الإيقاف</button>`
+              : `<input type="text" placeholder="سبب الإيقاف (مطلوب)" data-ban-reason="${p.id}" />
+                 <button type="button" class="mini-btn no" data-ban="${p.id}">إيقاف</button>`
+          }
+        </div>
       </li>`).join("")
     : `<li><span class="t-meta">مفيش لاعبين لسه</span></li>`;
 
   $("playersList").querySelectorAll("[data-adj-add],[data-adj-sub]").forEach((b) =>
     b.addEventListener("click", () => adjustPlayer(b.dataset.adjAdd || b.dataset.adjSub, b.hasAttribute("data-adj-add")))
+  );
+  $("playersList").querySelectorAll("[data-ban]").forEach((b) =>
+    b.addEventListener("click", () => banPlayer(b.dataset.ban))
+  );
+  $("playersList").querySelectorAll("[data-unban]").forEach((b) =>
+    b.addEventListener("click", () => unbanPlayer(b.dataset.unban))
   );
 
   const log = config.adjust_log || [];
@@ -104,12 +120,14 @@ function render() {
     logEl.innerHTML = log.length
       ? log.map((e) => {
           const bits = [];
+          if (e.kind === "ban") bits.push("إيقاف");
+          else if (e.kind === "unban") bits.push("فك إيقاف");
           if (e.money) bits.push(`${e.money > 0 ? "+" : ""}${e.money.toFixed(2)} جنيه`);
           if (e.points) bits.push(`${e.points > 0 ? "+" : ""}${e.points} نقطة`);
           return `<li class="adj-row">
             <span class="adj-who">${e.player_name || e.player}</span>
             <span class="adj-what ${e.money + e.points >= 0 ? "ok" : "no"}">${bits.join(" · ")}</span>
-            <span class="adj-before">كان ${Number(e.before_balance).toFixed(2)} / ${e.before_points}</span>
+            <span class="adj-before">${e.kind === "ban" || e.kind === "unban" ? (e.note || "") : `كان ${Number(e.before_balance).toFixed(2)} / ${e.before_points}`}</span>
             <span class="adj-at">${e.at}</span>
           </li>`;
         }).join("")
@@ -581,6 +599,34 @@ $("settingsForm").addEventListener("submit", async (e) => {
     msg.textContent = err.message;
   }
 });
+
+async function banPlayer(pid) {
+  const input = document.querySelector(`[data-ban-reason="${pid}"]`);
+  const reason = (input && input.value || "").trim();
+  const msg = $("adjustMsg");
+  if (!reason) {
+    if (msg) { msg.className = "form-msg err"; msg.textContent = "اكتب سبب الإيقاف الأول"; }
+    return;
+  }
+  try {
+    await api(`/api/admin/players/${pid}/ban`, { method: "POST", body: JSON.stringify({ reason }) });
+    if (msg) { msg.className = "form-msg ok"; msg.textContent = "اللاعب اتوقف ✓"; }
+    await load();
+  } catch (err) {
+    if (msg) { msg.className = "form-msg err"; msg.textContent = err.message; }
+  }
+}
+
+async function unbanPlayer(pid) {
+  const msg = $("adjustMsg");
+  try {
+    await api(`/api/admin/players/${pid}/unban`, { method: "POST", body: "{}" });
+    if (msg) { msg.className = "form-msg ok"; msg.textContent = "اتفك الإيقاف ✓"; }
+    await load();
+  } catch (err) {
+    if (msg) { msg.className = "form-msg err"; msg.textContent = err.message; }
+  }
+}
 
 async function adjustPlayer(pid, add) {
   const moneyEl = document.querySelector(`[data-adj-money="${pid}"]`);

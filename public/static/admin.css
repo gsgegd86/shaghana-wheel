@@ -201,3 +201,31 @@
 .file-row .ghost-btn{flex:0 0 auto}
 .file-name{font-size:12.5px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file-name.has-file{color:var(--gold)}
+
+.proof-img{width:100%;max-width:220px;border-radius:12px;border:1px solid rgba(255,255,255,.12);margin:4px 0}
+
+.seg-row select{
+  font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);
+  border-radius:11px;padding:8px 6px;width:100%;
+}
+.seg-top{gap:8px}
+.seg-top .mini-btn{flex:0 0 auto}
+
+/* hide native number spinners so RTL fields stay clean */
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+
+/* اختيار لون القطاع */
+.seg-dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto;background:var(--sw,#1F9D5A);
+  border:1px solid rgba(255,255,255,.35);box-shadow:0 0 0 3px rgba(0,0,0,.25) inset}
+.seg-colors{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:4px}
+.seg-colors-label{font-size:11.5px;color:var(--muted);line-height:1}
+.swatch-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}
+.swatch{width:22px;height:22px;border-radius:7px;padding:0;cursor:pointer;
+  background:var(--sw,#1F9D5A);border:2px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.swatch.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.45)}
+.swatch.custom{position:relative;display:inline-flex;overflow:hidden;
+  background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.swatch.custom input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;cursor:pointer}

@@ -77,14 +77,44 @@ function render() {
   $("stInvites").textContent = pl.reduce((sum, p) => sum + p.invites, 0);
 
   $("playersList").innerHTML = pl.length
-    ? pl.map((p) => `<li>
-        <div>
-          <span class="t-title">${p.name}</span>
-          <span class="t-meta">${p.id}</span>
+    ? pl.map((p) => `<li class="p-row">
+        <div class="p-top">
+          <div>
+            <span class="t-title">${p.name}</span>
+            <span class="t-meta">${p.id}</span>
+          </div>
+          <span class="t-reward">${p.balance.toFixed(2)} جنيه · ${p.points} نقطة · ${p.spins_left} لفة</span>
         </div>
-        <span class="t-reward">${p.balance.toFixed(2)} جنيه · ${p.spins_left} لفة</span>
+        <div class="p-adjust">
+          <input type="number" step="0.25" placeholder="جنيه" data-adj-money="${p.id}" inputmode="decimal" />
+          <input type="number" step="1" placeholder="نقاط" data-adj-points="${p.id}" inputmode="numeric" />
+          <button type="button" class="mini-btn" data-adj-add="${p.id}">زوّد</button>
+          <button type="button" class="mini-btn no" data-adj-sub="${p.id}">خصم</button>
+        </div>
       </li>`).join("")
     : `<li><span class="t-meta">مفيش لاعبين لسه</span></li>`;
+
+  $("playersList").querySelectorAll("[data-adj-add],[data-adj-sub]").forEach((b) =>
+    b.addEventListener("click", () => adjustPlayer(b.dataset.adjAdd || b.dataset.adjSub, b.hasAttribute("data-adj-add")))
+  );
+
+  const log = config.adjust_log || [];
+  const logEl = $("adjustLog");
+  if (logEl) {
+    logEl.innerHTML = log.length
+      ? log.map((e) => {
+          const bits = [];
+          if (e.money) bits.push(`${e.money > 0 ? "+" : ""}${e.money.toFixed(2)} جنيه`);
+          if (e.points) bits.push(`${e.points > 0 ? "+" : ""}${e.points} نقطة`);
+          return `<li class="adj-row">
+            <span class="adj-who">${e.player_name || e.player}</span>
+            <span class="adj-what ${e.money + e.points >= 0 ? "ok" : "no"}">${bits.join(" · ")}</span>
+            <span class="adj-before">كان ${Number(e.before_balance).toFixed(2)} / ${e.before_points}</span>
+            <span class="adj-at">${e.at}</span>
+          </li>`;
+        }).join("")
+      : `<li><span class="t-meta">مفيش تعديلات لسه</span></li>`;
+  }
 
   $("eventsList").innerHTML = (config.admin_events || []).length
     ? config.admin_events.map((e) => `<li>
@@ -551,6 +581,27 @@ $("settingsForm").addEventListener("submit", async (e) => {
     msg.textContent = err.message;
   }
 });
+
+async function adjustPlayer(pid, add) {
+  const moneyEl = document.querySelector(`[data-adj-money="${pid}"]`);
+  const pointsEl = document.querySelector(`[data-adj-points="${pid}"]`);
+  const sign = add ? 1 : -1;
+  const money = sign * (parseFloat(moneyEl && moneyEl.value) || 0);
+  const points = sign * (parseFloat(pointsEl && pointsEl.value) || 0);
+  const msg = $("adjustMsg");
+  try {
+    await api(`/api/admin/players/${pid}/adjust`, {
+      method: "POST",
+      body: JSON.stringify({ money, points }),
+    });
+    if (moneyEl) moneyEl.value = "";
+    if (pointsEl) pointsEl.value = "";
+    if (msg) { msg.className = "form-msg ok"; msg.textContent = add ? "اتزود ✓" : "اتخصم ✓"; }
+    await load();
+  } catch (err) {
+    if (msg) { msg.className = "form-msg err"; msg.textContent = err.message; }
+  }
+}
 
 /* ---------------- الجوايز ---------------- */
 $("segmentsForm").addEventListener("submit", async (e) => {

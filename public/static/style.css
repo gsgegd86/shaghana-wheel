@@ -1,4 +1,4 @@
-/* عجلة شغلانة — ستايل الميني-أب (دارك + دهبي) */
+/* عجلة الحظ — ستايل الميني-أب (دارك + دهبي) */
 
 :root{
   --bg:#0b0a10;
@@ -103,8 +103,9 @@ body{
 /* ---------- العجلة ---------- */
 .wheel-stage{
   position:relative;
-  margin:18px auto 6px;
-  width:min(330px,84vw);
+  margin:14px auto 6px;
+  /* العجلة بقت أوسع شوية: بتاخد عرض المحتوى كله، وبحد أقصى 372px */
+  width:min(100%,372px);
   aspect-ratio:1;
   display:grid;place-items:center;
 }
@@ -442,3 +443,44 @@ body{
 .action-btn.is-used{opacity:.6;border-color:rgba(255,255,255,.16);cursor:default}
 .action-btn.is-used .action-amount{color:var(--muted)}
 .action-btn .action-limit{font-size:10.5px;color:var(--muted);font-weight:600}
+
+/* ---------------- بوابة الاشتراك الإجباري ---------------- */
+.gate-screen{
+  position:fixed;inset:0;z-index:60;display:none;
+  background:
+    radial-gradient(120% 60% at 50% -10%,rgba(245,199,90,.18),transparent 60%),
+    linear-gradient(180deg,#0b0a10,#0d0b14);
+  padding:22px 16px 28px;overflow-y:auto;
+}
+.gate-screen.is-open{display:flex;align-items:center;justify-content:center;overflow-y:auto}
+.gate-inner{max-width:520px;width:100%;margin:auto;display:grid;gap:14px}
+.gate-title{font-size:19px;font-weight:900;text-align:center;margin:18px 0 0}
+.gate-sub{font-size:13px;color:var(--muted);text-align:center;margin:0;line-height:1.8}
+.gate-rows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.gate-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 14px;border-radius:16px;
+  background:var(--card);border:1px solid var(--card-line);
+}
+.gate-row.is-joined{border-color:rgba(79,209,139,.4)}
+.gate-info{display:grid;gap:3px;min-width:0}
+.gate-info b{font-size:13.5px}
+.gate-user{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gate-actions{display:flex;gap:6px;flex:0 0 auto}
+.gate-btn{
+  font-family:inherit;font-size:12px;font-weight:800;text-decoration:none;
+  padding:8px 12px;border-radius:11px;cursor:pointer;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--ink);
+}
+.gate-btn.verify{border-color:rgba(245,199,90,.5);color:var(--gold)}
+.gate-btn.verify.is-done{border-color:rgba(79,209,139,.55);color:#9be8bf}
+.gate-note{font-size:12px;color:#ffb4a2;text-align:center;margin:0;line-height:1.7}
+.gate-continue{width:100%;margin-top:8px;font-size:15px;padding:15px}
+
+.gate-title{display:flex;align-items:center;justify-content:center;gap:8px}
+.gate-icon{width:22px;height:22px;color:var(--gold);flex:0 0 auto}
+.gate-continue .tick{font-weight:900;color:#0b0a10}
+
+.task-actions{display:flex;gap:6px;flex:0 0 auto}
+.task-actions .ghost-btn{padding:8px 10px;font-size:12px}
+.task-note{display:block;font-size:11.5px;color:#ffb4a2;margin-top:2px}

@@ -37,6 +37,18 @@ async function api(path, options = {}) {
 
 /* ---------------- عرض البيانات ---------------- */
 function render() {
+  const alert = $("stateAlert");
+  if (alert) {
+    const blocked = !!config.state_error;
+    alert.hidden = !blocked;
+    if (blocked) {
+      $("stateAlertMsg").textContent = config.state_error;
+      // الأرقام اللي تحت دي افتراضيات مش بياناته، فبنخفيها
+      $("panelView").classList.add("state-blocked");
+    } else {
+      $("panelView").classList.remove("state-blocked");
+    }
+  }
   const s = config.settings;
   $("invitesPerSpin").value = s.invites_per_spin;
   $("minWithdraw").value = s.min_withdraw;

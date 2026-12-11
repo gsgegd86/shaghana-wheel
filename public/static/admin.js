@@ -40,6 +40,7 @@ function render() {
   const s = config.settings;
   $("invitesPerSpin").value = s.invites_per_spin;
   $("minWithdraw").value = s.min_withdraw;
+  $("doubleMaxBonus").value = s.double_max_bonus != null ? s.double_max_bonus : 100;
 
   const me = config.me || {};
   $("meName").textContent = me.name || "—";
@@ -201,6 +202,7 @@ $("settingsForm").addEventListener("submit", async (e) => {
       body: JSON.stringify({
         invites_per_spin: parseInt($("invitesPerSpin").value, 10) || 1,
         min_withdraw: parseFloat($("minWithdraw").value) || 1,
+        double_max_bonus: parseInt($("doubleMaxBonus").value, 10) || 100,
       }),
     });
     msg.className = "form-msg ok";

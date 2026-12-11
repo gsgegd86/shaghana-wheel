@@ -202,10 +202,16 @@ function render() {
     ? chans
         .map((c) => {
           const verified = (c.kind || "verified") !== "open";
+          const st = c.check || {};
+          const warn =
+            st.state === "no_rights" || st.state === "not_found"
+              ? `<span class="ch-warn">${st.text}</span>`
+              : "";
           return `<li>
             <div>
               <span class="t-title">${c.title || c.chat}</span>
               <span class="t-meta">${c.chat} · <b class="${verified ? "k-verified" : "k-open"}">${verified ? "موثّقة" : "مفتوحة"}</b></span>
+              ${warn}
             </div>
             <button type="button" class="del-btn" data-delch="${c.id}">حذف</button>
           </li>`;

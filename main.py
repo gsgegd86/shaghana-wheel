@@ -678,6 +678,7 @@ def _ensure_ready():
         _load_state()
     if _state_error:
         return
+    _fix_channels()
     _ensure_bot_setup()
     # بنفكر نعمل نسخة على الأكثر كل ٥ دقايق، عشان كل طلب ميعملش استعلام زيادة
     if now - _last_check < 300:
@@ -1211,6 +1212,7 @@ def _channel_rows(uid: str, fresh: bool = False) -> list[dict]:
     rows = []
     player = players.get(uid) or {}
     open_done = bool(player.get("open_channels_done"))
+    is_admin = str(uid) in ADMIN_TELEGRAM_IDS
     for ch in forced_channels:
         kind = _channel_kind(ch)
         if kind == "open" and open_done:
@@ -1221,7 +1223,10 @@ def _channel_rows(uid: str, fresh: bool = False) -> list[dict]:
         username = chat if chat.startswith("@") else ""
         joined = False
         why = ""
-        if kind == "verified" and BOT_TOKEN and uid.isdigit():
+        if is_admin:
+            # الأدمن مش محتاج يشترك في حاجة عشان يفتح تطبيقه
+            joined = True
+        elif kind == "verified" and BOT_TOKEN and uid.isdigit():
             key = f"{uid}|{chat}"
             if fresh:
                 _CHANNEL_CACHE.pop(key, None)
@@ -1252,7 +1257,11 @@ def _gate_state(uid: str, fresh: bool = False) -> dict:
     player = players.get(uid) or {}
     rows = _channel_rows(uid, fresh=fresh)
     # في المعاينة المحلية (من غير توكن) مفيش تحقق ممكن، فالبوابة مش بتعطّل حد
-    enabled = bool(channel_gate.get("enabled") and forced_channels and BOT_TOKEN)
+    # البوابة بتقفل بس لما يكون في قناة موثّقة واحدة على الأقل.
+    # القنوات المفتوحة (اختيارية) عمرها ما بتقفل حد.
+    has_verified = any(_channel_kind(c) == "verified" for c in forced_channels)
+    enabled = bool(channel_gate.get("enabled") and has_verified and BOT_TOKEN
+                   and str(uid) not in ADMIN_TELEGRAM_IDS)
     blocking = [r for r in rows if r["mandatory"] and not r["joined"]]
     broken = [r for r in rows if r.get("error")]
     passed = (not enabled) or (not blocking)
@@ -1362,12 +1371,96 @@ def _channel_link(chat: str) -> str:
     return ""
 
 
+# قنوات نوعها اتحدد غلط في الحالة المحفوظة: بنصلّحه أول ما التطبيق يقوم.
+# @mony_earnn قناة اختيارية (مفتوحة) — مش قناة إجبارية ومش بتقفل حد.
+CHANNEL_KIND_FIX = {"@mony_earnn": "open"}
+
+
+def _fix_channels() -> int:
+    """بتصلّح نوع القنوات المحفوظة وبتحفظ التغيير لو حصل."""
+    changed = 0
+    keep = []
+    for c in forced_channels:
+        chat = (c.get("chat") or "").strip().lower()
+        if not chat:
+            changed += 1
+            continue
+        want = CHANNEL_KIND_FIX.get(chat)
+        if want and (c.get("kind") or "verified") != want:
+            c["kind"] = want
+            changed += 1
+        keep.append(c)
+    if not changed:
+        return 0
+    forced_channels.clear()
+    forced_channels.extend(keep)
+    _CHANNEL_CACHE.clear()
+    try:
+        _persist("fix-channels")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[channels] مش قادر أحفظ بعد تصليح القنوات: {exc}", flush=True)
+    print(f"[channels] صلّحت {changed} قناة في الإعدادات المحفوظة", flush=True)
+    return changed
+
+
+_CHANNEL_STATUS_CACHE: dict = {}
+
+CHANNEL_WARN_NO_RIGHTS = ("البوت مش أدمن في القناة دي، التحقق متوقف. "
+                          "عشان القناة تتفرض فعلًا: اعمل البوت أدمن في القناة "
+                          "واديله صلاحية «عرض الأعضاء».")
+
+
+def _tg_channel_status(ch: dict) -> dict:
+    """حالة القناة من ناحية التحقق: شغال / متوقف / القناة مش موجودة."""
+    kind = _channel_kind(ch)
+    chat = (ch.get("chat") or "").strip()
+    if kind == "open":
+        return {"state": "open", "text": "قناة اختيارية — مش بتوقف حد"}
+    if not BOT_TOKEN or not chat:
+        return {"state": "unknown", "text": "التحقق مش متاح دلوقتي"}
+    now = time.time()
+    hit = _CHANNEL_STATUS_CACHE.get(chat)
+    if hit and hit[1] > now:
+        return hit[0]
+    res = _tg_can_verify(chat)
+    _CHANNEL_STATUS_CACHE[chat] = (res, now + 600)
+    return res
+
+
+def _tg_can_verify(chat: str) -> dict:
+    """هل البوت يقدر يتحقق من الأعضاء في القناة دي؟
+
+    بنستخدم getChatMemberCount: نجاحها معناه البوت أدمن وعنده صلاحية عرض
+    الأعضاء. فشلها معناه إن القناة مش مفروضة (أو اليوزر غلط).
+    """
+    try:
+        res = requests.post(f"https://api.telegram.org/bot{BOT_TOKEN}/getChatMemberCount",
+                            data={"chat_id": chat}, timeout=10)
+        data = res.json()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[channels] فشل سؤال تليجرام عن {chat}: {exc}", flush=True)
+        return {"state": "unknown", "text": "مش قادر أسأل تليجرام دلوقتي"}
+    if data.get("ok"):
+        return {"state": "ok", "text": "البوت أدمن — التحقق شغال"}
+    desc = (data.get("description") or "").lower()
+    if "chat not found" in desc or "not found" in desc:
+        return {"state": "not_found", "text": "تليجرام مش لاقي القناة — اتأكد من اليوزر."}
+    if any(k in desc for k in ("not enough rights", "member list is inaccessible",
+                               "not a member", "chat_admin_required", "have no rights")):
+        return {"state": "no_rights", "text": CHANNEL_WARN_NO_RIGHTS}
+    print(f"[channels] رد غير متوقع من تليجرام عن {chat}: {desc[:160]}", flush=True)
+    return {"state": "unknown", "text": "مش قادر أتأكد من صلاحيات البوت"}
+
+
 def _check_channel_gate(user_id: str) -> dict | None:
     """لو شرط الاشتراك شغال واللاعب مش مشترك، بيرجّع رسالة رفض واضحة.
 
     القنوات المفتوحة (kind=open) مش بتتحقق خالص — بتتعرض بس كلينكات اشتراك.
     """
     if not channel_gate.get("enabled") or not forced_channels:
+        return None
+    # صاحب التطبيق (الأدمن) بيعدّي البوابة على طول
+    if str(user_id) in ADMIN_TELEGRAM_IDS:
         return None
 
     verified = [c for c in forced_channels if _channel_kind(c) == "verified"]
@@ -1386,15 +1479,10 @@ def _check_channel_gate(user_id: str) -> dict | None:
             _CHANNEL_CACHE[key] = time.time() + CHANNEL_CACHE_SECONDS
             continue
         if status == "config_error":
-            name = ch.get("title") or ch["chat"]
-            return {
-                "ok": False,
-                "need_setup": True,
-                "message": {
-                    "title": "مشكلة في الإعدادات",
-                    "text": f"مش قادر أتأكد من الاشتراك في «{name}». {why}. كلّم الأدمن.",
-                },
-            }
+            # قناة مش متظبّطة (البوت مش أدمن، أو اليوزر غلط) مش بتقفل التطبيق
+            # على حد — بنتخطاها وبنسجّل السبب في اللوج.
+            print(f"[channels] تخطّيت قناة مش متظبّطة {ch.get('chat')}: {why}", flush=True)
+            continue
         missing.append(ch)
 
     if not missing:
@@ -2138,7 +2226,7 @@ def admin_config(user=Depends(admin_user)):
                      "banned": _is_banned(p), "ban_reason": str((p.get("ban") or {}).get("reason") or "")}
                     for pid, p in list(players.items())[:10]],
         "me": {"id": str(user.get("id", "")), "name": user.get("first_name") or user.get("username") or ""},
-        "channels": forced_channels,
+        "channels": [{**c, "check": _tg_channel_status(c)} for c in forced_channels],
         "channel_gate": channel_gate,
         "withdrawals": _all_withdrawals(),
         "store_items": [_admin_item(i) for i in store_items],
@@ -2428,6 +2516,7 @@ def admin_add_channel(body: ChannelIn, user=Depends(admin_user)):
         "kind": body.kind,
     })
     next_channel_id += 1
+    _CHANNEL_STATUS_CACHE.clear()
     _persist("admin-channel-add")
     return {"ok": True, "channels": forced_channels}
 
@@ -2438,6 +2527,7 @@ def admin_delete_channel(channel_id: int, user=Depends(admin_user)):
         if ch["id"] == channel_id:
             forced_channels.pop(i)
             _CHANNEL_CACHE.clear()
+            _CHANNEL_STATUS_CACHE.clear()
             _persist("admin-channel-del")
             return {"ok": True, "channels": forced_channels}
     raise HTTPException(status_code=404, detail="القناة مش موجودة")
@@ -2770,6 +2860,7 @@ async def on_startup():
     """أول ما السيرفر يقوم: نحمّل الحالة المحفوظة ونشغّل دورة النسخ."""
     if store.enabled():
         _load_state()
+        _fix_channels()
     else:
         print("[store] مفيش DATABASE_URL — الحالة في الذاكرة بس", flush=True)
     asyncio.create_task(backup_loop())

@@ -48,171 +48,302 @@
       <span id="meId">—</span>
     </div>
 
-    <div class="card admin-stats">
-      <div><span>الرصيد (جنيه)</span><b id="stBalance">0</b></div>
-      <div><span>النقاط</span><b id="stPoints">0</b></div>
-      <div><span>اللفات</span><b id="stSpins">0</b></div>
-      <div><span>الدعوات</span><b id="stInvites">0</b></div>
+    <nav class="admin-tabs" id="adminTabs">
+      <button type="button" class="admin-tab is-on" data-tab="overview">نظرة عامة</button>
+      <button type="button" class="admin-tab" data-tab="players">اللاعبين</button>
+      <button type="button" class="admin-tab" data-tab="wheel">العجلة والجوايز</button>
+      <button type="button" class="admin-tab" data-tab="tasks">المهام</button>
+      <button type="button" class="admin-tab" data-tab="channels">القنوات</button>
+      <button type="button" class="admin-tab" data-tab="store">المتجر</button>
+      <button type="button" class="admin-tab" data-tab="withdrawals">طلبات السحب</button>
+      <button type="button" class="admin-tab" data-tab="redemptions">الاستبدال</button>
+      <button type="button" class="admin-tab" data-tab="actions">أزرار المكافآت</button>
+      <button type="button" class="admin-tab" data-tab="settings">الإعدادات</button>
+    </nav>
+
+    <!-- ============ نظرة عامة ============ -->
+    <div class="admin-section is-on" id="tab-overview">
+      <div class="card admin-stats">
+        <div><span>الرصيد (جنيه)</span><b id="stBalance">0</b></div>
+        <div><span>النقاط</span><b id="stPoints">0</b></div>
+        <div><span>اللفات</span><b id="stSpins">0</b></div>
+        <div><span>الدعوات</span><b id="stInvites">0</b></div>
+      </div>
+
+      <div class="card bot-card" id="botCard">
+        <h3 class="card-h">البوت</h3>
+        <p class="row-line"><span>اليوزر</span><b id="botUser" dir="ltr">—</b></p>
+        <p class="row-line"><span>الويبهوك</span><b id="botWebhook">—</b></p>
+        <p class="row-line"><span>دعوات متسجّلة</span><b id="botInvites">0</b></p>
+        <p class="hint">البوت بيبعت رسالة ترحيب لأي حد بيدوس Start، وبيبلّغ صاحب اللينك بأي دعوة جديدة.</p>
+      </div>
+
+      <h2 class="admin-h">سجل فتح اللوحة</h2>
+      <ul class="events" id="eventsList"></ul>
     </div>
 
-    <!-- 1) إعدادات اللفة -->
-    <h2 class="admin-h">إعدادات اللفة</h2>
-    <form class="card admin-block" id="settingsForm">
-      <label class="field">
-        <span>كام دعوة تفتح لفة واحدة؟</span>
-        <input id="invitesPerSpin" type="number" min="1" step="1" inputmode="numeric" />
-      </label>
-      <label class="field">
-        <span>أقل مبلغ للسحب (جنيه)</span>
-        <input id="minWithdraw" type="number" min="1" step="1" inputmode="numeric" />
-      </label>
-      <label class="field">
-        <span>أقصى زيادة من جايزة «دبل النقاط» (نقطة)</span>
-        <input id="doubleMaxBonus" type="number" min="1" step="1" inputmode="numeric" />
-      </label>
-      <p class="hint">الدبل بيضاعف نقاط اللاعب، والسقف ده بيمنع حد إنه يجمع نقاط ضخمة من لفة واحدة.</p>
-      <button class="primary-btn" type="submit">حفظ الإعدادات</button>
-      <p class="form-msg" id="settingsMsg"></p>
-    </form>
+    <!-- ============ اللاعبين ============ -->
+    <div class="admin-section" id="tab-players">
+      <h2 class="admin-h">اللاعبين</h2>
+      <ul class="admin-tasks" id="playersList"></ul>
+    </div>
 
-    <!-- 2) الجوايز والنسب -->
-    <h2 class="admin-h">الجوايز ونسب الحظ</h2>
-    <p class="view-sub">تقدر تغيّر اسم كل جايزة وقيمتها ووزنها. الوزن الأعلى = بتطلع أكتر، والنسبة بتتحسب لوحدها.</p>
-    <form class="card admin-block" id="segmentsForm">
-      <ul class="seg-list" id="segmentList"></ul>
-      <div class="weight-total"><span>مجموع النسب</span><b id="weightTotal">100%</b></div>
-      <button class="primary-btn" type="submit">حفظ الجوايز</button>
-      <p class="form-msg" id="segmentsMsg"></p>
-    </form>
-
-    <!-- 3) الرسائل -->
-    <h2 class="admin-h">رسائل النتيجة</h2>
-    <p class="view-sub">النص اللي بيظهر بعد اللفة. اكتب <b>{prize}</b> عشان يتحول لاسم الجايزة.</p>
-    <form class="card admin-block" id="messagesForm">
-      <div class="msg-list" id="messageList"></div>
-      <button class="primary-btn" type="submit">حفظ الرسائل</button>
-      <p class="form-msg" id="messagesMsg"></p>
-    </form>
-
-    <!-- 4) المهام -->
-    <h2 class="admin-h">المهام</h2>
-    <ul class="admin-tasks" id="adminTasks"></ul>
-
-    <form class="card admin-block" id="taskForm">
-      <label class="field">
-        <span>اسم المهمة</span>
-        <input id="taskTitle" type="text" placeholder="مثال: اشترك في القناة" />
-      </label>
-      <div class="field">
-        <span>نوع المهمة</span>
-        <div class="chips" id="typeChips">
-          <button type="button" class="chip is-on" data-type="subscribe">اشتراك</button>
-          <button type="button" class="chip" data-type="download">تحميل</button>
-          <button type="button" class="chip" data-type="interact">تفاعل</button>
-        </div>
-      </div>
-      <div class="two-cols">
-        <div class="field">
-          <span>المكافأة</span>
-          <div class="chips" id="rewardChips">
-            <button type="button" class="chip is-on" data-reward="spin">لفة</button>
-            <button type="button" class="chip" data-reward="money">فلوس</button>
-            <button type="button" class="chip" data-reward="points">نقاط</button>
-          </div>
-        </div>
-        <label class="field">
-          <span>القيمة</span>
-          <input id="taskValue" type="number" min="1" step="1" value="1" inputmode="numeric" />
-        </label>
-      </div>
-      <button class="primary-btn" type="submit">أضف المهمة</button>
-      <p class="form-msg" id="taskMsg"></p>
-    </form>
-
-    <h2 class="admin-h">قنوات الاشتراك الإجباري</h2>
-    <div class="card admin-block">
-      <label class="switch-row">
-        <input type="checkbox" id="channelGate" />
-        <span>اللاعب لازم يشترك في القنوات دي قبل ما يلف</span>
-      </label>
-      <p class="hint">مهم: البوت لازم يكون <b>أدمن</b> في كل قناة من دي، وإلا تليجرام مش هيسمح بالتحقق من الاشتراك.</p>
-      <ul class="admin-tasks" id="channelsList"></ul>
-      <form id="channelForm" class="channel-form">
-        <input id="channelChat" type="text" placeholder="@اسم القناة أو رقمها (-100…)" />
-        <input id="channelTitle" type="text" placeholder="اسم يظهر للاعب (اختياري)" />
-        <div class="field">
-          <span>نوع القناة</span>
-          <div class="chips" id="channelKindChips">
-            <button type="button" class="chip is-on" data-kind="verified">موثّقة (البوت أدمن ويتحقق)</button>
-            <button type="button" class="chip" data-kind="open">مفتوحة (من غير تحقق)</button>
-          </div>
-        </div>
-        <p class="hint" id="channelKindHint">الموثّقة: البوت لازم يكون أدمن في القناة، واللاعب مايقرش يلف قبل ما يشترك. المفتوحة: بنعرض بس لينك اشتراك، ومفيش أي تحقق.</p>
-        <button class="primary-btn" type="submit">أضف القناة</button>
+    <!-- ============ العجلة والجوايز ============ -->
+    <div class="admin-section" id="tab-wheel">
+      <h2 class="admin-h">الجوايز ونسب الحظ</h2>
+      <p class="view-sub">تقدر تغيّر اسم كل جايزة وقيمتها ووزنها. الوزن الأعلى = بتطلع أكتر، والنسبة بتتحسب لوحدها.</p>
+      <form class="card admin-block" id="segmentsForm">
+        <ul class="seg-list" id="segmentList"></ul>
+        <div class="weight-total"><span>مجموع النسب</span><b id="weightTotal">100%</b></div>
+        <button class="primary-btn" type="submit">حفظ الجوايز</button>
+        <p class="form-msg" id="segmentsMsg"></p>
       </form>
-      <p class="form-msg" id="channelMsg"></p>
+
+      <h2 class="admin-h">رسائل النتيجة</h2>
+      <p class="view-sub">النص اللي بيظهر بعد اللفة. اكتب <b>{prize}</b> عشان يتحول لاسم الجايزة، وفي رسالة الدعوة <b>{name}</b> و<b>{n}</b>.</p>
+      <form class="card admin-block" id="messagesForm">
+        <div class="msg-list" id="messageList"></div>
+        <button class="primary-btn" type="submit">حفظ الرسائل</button>
+        <p class="form-msg" id="messagesMsg"></p>
+      </form>
     </div>
 
-    <!-- طلبات السحب -->
-    <h2 class="admin-h">طلبات السحب</h2>
-    <p class="view-sub">الدفع بيحصل بره التطبيق. هنا بتوافق، وبعد ما تدفع بتعلّم الطلب «اتدفع».</p>
-    <ul class="admin-tasks" id="withdrawalsList"></ul>
-    <p class="form-msg" id="withdrawalsMsg"></p>
+    <!-- ============ المهام ============ -->
+    <div class="admin-section" id="tab-tasks">
+      <h2 class="admin-h">المهام</h2>
+      <ul class="admin-tasks" id="adminTasks"></ul>
 
-    <!-- المتجر -->
-    <h2 class="admin-h">المتجر</h2>
-    <ul class="admin-tasks" id="itemsList"></ul>
+      <form class="card admin-block" id="taskForm">
+        <label class="field">
+          <span>اسم المهمة</span>
+          <input id="taskTitle" type="text" placeholder="مثال: اشترك في القناة" />
+        </label>
+        <div class="field">
+          <span>نوع المهمة</span>
+          <div class="chips" id="typeChips">
+            <button type="button" class="chip is-on" data-type="subscribe">اشتراك</button>
+            <button type="button" class="chip" data-type="download">تحميل</button>
+            <button type="button" class="chip" data-type="interact">تفاعل</button>
+          </div>
+        </div>
+        <div class="two-cols">
+          <div class="field">
+            <span>المكافأة</span>
+            <div class="chips" id="rewardChips">
+              <button type="button" class="chip is-on" data-reward="spin">لفة</button>
+              <button type="button" class="chip" data-reward="money">فلوس</button>
+              <button type="button" class="chip" data-reward="points">نقاط</button>
+            </div>
+          </div>
+          <label class="field">
+            <span>القيمة</span>
+            <input id="taskValue" type="number" min="1" step="1" value="1" inputmode="numeric" />
+          </label>
+        </div>
+        <button class="primary-btn" type="submit">أضف المهمة</button>
+        <p class="form-msg" id="taskMsg"></p>
+      </form>
+    </div>
 
-    <form class="card admin-block" id="itemForm">
-      <label class="field">
-        <span>اسم العنصر</span>
-        <input id="itemTitle" type="text" placeholder="مثال: كارت شحن 50 جنيه" />
-      </label>
-      <label class="field">
-        <span>وصف قصير (اختياري)</span>
-        <input id="itemDesc" type="text" placeholder="كود يتستخدم مرة واحدة" />
-      </label>
-      <div class="two-cols">
+    <!-- ============ القنوات ============ -->
+    <div class="admin-section" id="tab-channels">
+      <h2 class="admin-h">قنوات الاشتراك الإجباري</h2>
+      <div class="card admin-block">
+        <label class="switch-row">
+          <input type="checkbox" id="channelGate" />
+          <span>اللاعب لازم يشترك في القنوات دي قبل ما يلف</span>
+        </label>
+        <p class="hint">مهم: البوت لازم يكون <b>أدمن</b> في القنوات الموثّقة، وإلا تليجرام مش هيسمح بالتحقق من الاشتراك.</p>
+        <ul class="admin-tasks" id="channelsList"></ul>
+        <form id="channelForm" class="channel-form">
+          <input id="channelChat" type="text" placeholder="@اسم القناة أو رقمها (-100…)" />
+          <input id="channelTitle" type="text" placeholder="اسم يظهر للاعب (اختياري)" />
+          <div class="field">
+            <span>نوع القناة</span>
+            <div class="chips" id="channelKindChips">
+              <button type="button" class="chip is-on" data-kind="verified">موثّقة (البوت أدمن ويتحقق)</button>
+              <button type="button" class="chip" data-kind="open">مفتوحة (من غير تحقق)</button>
+            </div>
+          </div>
+          <p class="hint" id="channelKindHint">الموثّقة: البوت لازم يكون أدمن في القناة، واللاعب مايقدرش يلف قبل ما يشترك. المفتوحة: بنعرض بس لينك اشتراك، ومفيش أي تحقق.</p>
+          <button class="primary-btn" type="submit">أضف القناة</button>
+        </form>
+        <p class="form-msg" id="channelMsg"></p>
+      </div>
+    </div>
+
+    <!-- ============ المتجر ============ -->
+    <div class="admin-section" id="tab-store">
+      <h2 class="admin-h">عناصر المتجر</h2>
+      <ul class="admin-tasks" id="itemsList"></ul>
+
+      <form class="card admin-block" id="itemForm">
+        <label class="field">
+          <span>اسم العنصر</span>
+          <input id="itemTitle" type="text" placeholder="مثال: كارت شحن 50 جنيه" />
+        </label>
+        <label class="field">
+          <span>وصف قصير (اختياري)</span>
+          <input id="itemDesc" type="text" placeholder="كود يتستخدم مرة واحدة" />
+        </label>
         <label class="field">
           <span>السعر بالنقاط</span>
           <input id="itemPrice" type="number" min="1" step="1" value="100" inputmode="numeric" />
         </label>
-        <label class="field">
-          <span>المخزون (لليدوي)</span>
-          <input id="itemStock" type="number" min="-1" step="1" value="-1" inputmode="numeric" />
+        <label class="switch-row">
+          <input type="checkbox" id="itemUnlimited" checked />
+          <span>مخزون مفتوح — من غير حد</span>
         </label>
-      </div>
-      <div class="field">
-        <span>نوع العنصر</span>
-        <div class="chips" id="itemKindChips">
-          <button type="button" class="chip is-on" data-ikind="manual">يدوي (أنت بتجهزه)</button>
-          <button type="button" class="chip" data-ikind="code">أكواد جاهزة</button>
+        <label class="field" id="itemStockField" hidden>
+          <span>عدد القطع المتاحة</span>
+          <input id="itemStock" type="number" min="1" step="1" value="10" inputmode="numeric" />
+        </label>
+        <div class="field">
+          <span>نوع العنصر</span>
+          <div class="chips" id="itemKindChips">
+            <button type="button" class="chip is-on" data-ikind="manual">يدوي (أنت بتجهزه)</button>
+            <button type="button" class="chip" data-ikind="code">أكواد جاهزة</button>
+          </div>
         </div>
+        <div class="field">
+          <span>صورة (اختياري) — بتتصغّر وتتخزن لوحدها في قاعدة البيانات</span>
+          <div class="file-row">
+            <input id="itemImage" type="file" accept="image/*" class="file-input" />
+            <button type="button" class="ghost-btn" id="itemImageBtn">اختار صورة</button>
+            <span class="file-name" id="itemImageName">مفيش صورة مختارة</span>
+          </div>
+        </div>
+        <div class="field" id="codesField" hidden>
+          <span>الأكواد — كود في كل سطر</span>
+          <textarea id="itemCodes" rows="4" placeholder="CODE-1&#10;CODE-2"></textarea>
+        </div>
+        <button class="primary-btn" type="submit">أضف العنصر</button>
+        <p class="form-msg" id="itemMsg"></p>
+      </form>
+    </div>
+
+    <!-- ============ طلبات السحب ============ -->
+    <div class="admin-section" id="tab-withdrawals">
+      <h2 class="admin-h">طلبات السحب</h2>
+      <p class="view-sub">الدفع بيحصل بره التطبيق. هنا بتوافق، وبعد ما تدفع بتعلّم الطلب «اتدفع». اللاعب بيوصله إشعار بالمبلغ والطريقة والعنوان.</p>
+      <ul class="admin-tasks" id="withdrawalsList"></ul>
+      <p class="form-msg" id="withdrawalsMsg"></p>
+    </div>
+
+    <!-- ============ الاستبدال ============ -->
+    <div class="admin-section" id="tab-redemptions">
+      <h2 class="admin-h">طلبات الاستبدال</h2>
+      <p class="view-sub">النقاط بتتحجز أول ما اللاعب يطلب. لو رفضت، النقاط بترجعله لوحدها.</p>
+      <ul class="admin-tasks" id="redemptionsList"></ul>
+      <p class="form-msg" id="redemptionsMsg"></p>
+    </div>
+
+    <!-- ============ أزرار المكافآت ============ -->
+    <div class="admin-section" id="tab-actions">
+      <h2 class="admin-h">أزرار المكافآت</h2>
+      <p class="view-sub">أزرار بتظهر تحت العجلة. كل زرار ليه اسم ونوع مكافأة ومبلغ ولون وحد استخدام.</p>
+
+      <div class="card admin-block">
+        <label class="switch-row">
+          <input type="checkbox" id="actionsLive" />
+          <span>الأزرار ظاهرة للاعبين</span>
+        </label>
+        <p class="hint" id="actionsLiveHint">مقفولة = الأزرار مش بتظهر ومفيش أي مكافأة بتتصرف.</p>
       </div>
-      <label class="field">
-        <span>صورة (اختياري) — بتتصغّر وتتخزن لوحدها في قاعدة البيانات</span>
-        <input id="itemImage" type="file" accept="image/*" />
-      </label>
-      <div class="field" id="codesField" hidden>
-        <span>الأكواد — كود في كل سطر</span>
-        <textarea id="itemCodes" rows="4" placeholder="CODE-1&#10;CODE-2"></textarea>
+
+      <ul class="admin-tasks" id="actionList"></ul>
+
+      <form class="card admin-block" id="actionForm">
+        <label class="field">
+          <span>اسم الزرار</span>
+          <input id="actionLabel" type="text" placeholder="مثال: تابعنا على تيك توك" />
+        </label>
+        <div class="two-cols">
+          <div class="field">
+            <span>نوع المكافأة</span>
+            <div class="chips" id="actionKindChips">
+              <button type="button" class="chip is-on" data-akind="points">نقاط</button>
+              <button type="button" class="chip" data-akind="cash">جنيه</button>
+            </div>
+          </div>
+          <label class="field">
+            <span>المبلغ</span>
+            <input id="actionAmount" type="number" min="0" step="1" value="10" inputmode="numeric" />
+          </label>
+        </div>
+        <div class="two-cols">
+          <label class="field">
+            <span>اللون</span>
+            <input id="actionColor" type="color" value="#f5c75a" />
+          </label>
+          <label class="field">
+            <span>الترتيب</span>
+            <input id="actionOrder" type="number" min="0" step="1" value="0" inputmode="numeric" />
+          </label>
+        </div>
+        <div class="two-cols">
+          <div class="field">
+            <span>حد الاستخدام</span>
+            <div class="chips" id="actionLimitChips">
+              <button type="button" class="chip is-on" data-alimit="daily">كل يوم</button>
+              <button type="button" class="chip" data-alimit="once">مرة واحدة</button>
+              <button type="button" class="chip" data-alimit="none">من غير حد</button>
+            </div>
+          </div>
+          <label class="field">
+            <span>عدد المرات في اليوم</span>
+            <input id="actionLimitCount" type="number" min="1" step="1" value="1" inputmode="numeric" />
+          </label>
+        </div>
+        <button class="primary-btn" type="submit">أضف الزرار</button>
+        <p class="form-msg" id="actionMsg"></p>
+      </form>
+    </div>
+
+    <!-- ============ الإعدادات ============ -->
+    <div class="admin-section" id="tab-settings">
+      <h2 class="admin-h">إعدادات اللفة</h2>
+      <form class="card admin-block" id="settingsForm">
+        <label class="field">
+          <span>كام دعوة تفتح لفة واحدة؟</span>
+          <input id="invitesPerSpin" type="number" min="1" step="1" inputmode="numeric" />
+        </label>
+        <label class="field">
+          <span>أقل مبلغ للسحب (جنيه)</span>
+          <input id="minWithdraw" type="number" min="1" step="1" inputmode="numeric" />
+        </label>
+        <label class="field">
+          <span>أقصى زيادة من جايزة «دبل النقاط» (نقطة)</span>
+          <input id="doubleMaxBonus" type="number" min="1" step="1" inputmode="numeric" />
+        </label>
+        <p class="hint">الدبل بيضاعف نقاط اللاعب، والسقف ده بيمنع حد إنه يجمع نقاط ضخمة من لفة واحدة.</p>
+
+        <h3 class="card-h">الصوت</h3>
+        <label class="switch-row">
+          <input type="checkbox" id="soundTap" />
+          <span>صوت الدوسة على زرار اللف</span>
+        </label>
+        <label class="switch-row">
+          <input type="checkbox" id="soundSpin" />
+          <span>صوت العجلة وهي بتلف</span>
+        </label>
+
+        <h3 class="card-h">رسالة الترحيب</h3>
+        <label class="field">
+          <span>النص اللي بيوصل لأي حد بيدوس Start</span>
+          <textarea id="welcomeText" rows="7"></textarea>
+        </label>
+
+        <button class="primary-btn" type="submit">حفظ الإعدادات</button>
+        <p class="form-msg" id="settingsMsg"></p>
+      </form>
+
+      <h2 class="admin-h">منطقة الخطر</h2>
+      <div class="card danger-card">
+        <p class="hint">رجّع بيانات اللاعبين (الرصيد واللفات والسجل) لأولها. الإعدادات والمتجر والقنوات مش بتتأثر.</p>
+        <button type="button" class="danger-btn wide" id="resetBtn">رجّع بيانات اللاعبين لأولها</button>
       </div>
-      <button class="primary-btn" type="submit">أضف العنصر</button>
-      <p class="form-msg" id="itemMsg"></p>
-    </form>
-
-    <h2 class="admin-h">طلبات الاستبدال</h2>
-    <ul class="admin-tasks" id="redemptionsList"></ul>
-    <p class="form-msg" id="redemptionsMsg"></p>
-
-    <h2 class="admin-h">اللاعبين</h2>
-    <ul class="admin-tasks" id="playersList"></ul>
-
-    <h2 class="admin-h">سجل فتح اللوحة</h2>
-    <ul class="events" id="eventsList"></ul>
-
-    <button type="button" class="ghost-btn wide" id="resetBtn">رجّع بيانات اللاعبين لأولها</button>
-    <p class="hint">بيانات اللاعب (الرصيد واللفات والسجل) بتترجع لأولها لما السيرفر يرستِرت.</p>
+    </div>
   </section>
 
 </div>

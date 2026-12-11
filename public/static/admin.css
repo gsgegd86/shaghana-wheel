@@ -1,0 +1,130 @@
+/* ستايل لوحة الإدارة — بيكمل style.css */
+
+.admin-body{background:linear-gradient(180deg,#0b0a10,#0d0b13)}
+.admin-app{padding-bottom:28px}
+
+.admin-login{padding:18px;display:grid;gap:14px;margin-top:6px}
+
+.admin-h{font-size:16px;font-weight:900;margin:20px 4px 8px;color:#f0e9dc}
+.admin-block{padding:16px;display:grid;gap:14px}
+.admin-block .primary-btn{margin-top:2px}
+
+.admin-stats{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:10px 14px;padding:14px 16px;margin-top:6px;
+}
+.admin-stats > div{display:block;padding:2px 0}
+.admin-stats span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.admin-stats b{display:block;font-size:16px;color:var(--gold);white-space:nowrap}
+
+.weight-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.weight-row{display:grid;grid-template-columns:1fr 76px 46px;align-items:center;gap:8px}
+.weight-row .seg-name{font-size:13.5px;font-weight:700}
+.weight-row .seg-name small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.weight-row input{
+  font-family:inherit;font-size:14px;font-weight:800;text-align:center;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);
+  border-radius:11px;padding:8px 6px;width:100%;
+}
+.weight-row input:focus{outline:none;border-color:var(--gold)}
+.weight-row .pct{font-size:12px;color:var(--gold);font-weight:800;text-align:left}
+
+.weight-total{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:12.5px;color:var(--muted);
+  border-top:1px solid rgba(255,255,255,.07);padding-top:10px;
+}
+.weight-total b{color:var(--gold);font-size:14px}
+
+.admin-tasks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.admin-tasks li{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 14px;border-radius:16px;
+  background:var(--card);border:1px solid rgba(255,255,255,.06);
+}
+.admin-tasks .t-title{font-size:13.5px;font-weight:700;display:block}
+.admin-tasks .t-meta{font-size:11.5px;color:var(--muted)}
+.admin-tasks .t-reward{color:var(--gold);font-weight:800;font-size:12.5px}
+.del-btn{
+  font-family:inherit;font-size:12px;font-weight:800;color:#ff9a9a;
+  background:rgba(255,90,90,.10);border:1px solid rgba(255,90,90,.22);
+  border-radius:10px;padding:6px 10px;cursor:pointer;
+}
+
+.two-cols{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:start}
+.ghost-btn.wide{width:100%;margin-top:18px;padding:13px;font-size:13.5px}
+
+/* ---------- محرر الجوايز ---------- */
+.seg-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.seg-row{border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:12px;display:grid;gap:10px;background:rgba(255,255,255,.02)}
+.seg-top{display:flex;align-items:center;gap:8px}
+.seg-top input{
+  flex:1;font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);border-radius:11px;padding:9px 12px;
+}
+.seg-top .pct{font-size:12px;font-weight:800;color:var(--gold);min-width:46px;text-align:left}
+.seg-bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg-bottom label{display:grid;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+.seg-bottom input{
+  font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);text-align:center;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);border-radius:11px;padding:8px 6px;width:100%;
+}
+.seg-top input:focus,.seg-bottom input:focus{outline:none;border-color:var(--gold)}
+
+/* ---------- محرر الرسائل ---------- */
+.msg-list{display:grid;gap:14px}
+.msg-row{display:grid;gap:8px;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:12px;background:rgba(255,255,255,.02)}
+.msg-row .msg-kind{font-size:12px;font-weight:800;color:var(--gold)}
+.msg-row input{
+  font-family:inherit;font-size:13.5px;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);border-radius:11px;padding:10px 12px;width:100%;
+}
+.msg-row input:focus{outline:none;border-color:var(--gold)}
+.msg-row .msg-cap{font-size:11px;color:var(--muted)}
+
+/* ---------- قنوات الاشتراك الإجباري ---------- */
+.switch-row{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.5;margin:0 0 10px}
+.switch-row input{width:18px;height:18px;accent-color:#e0b64a;flex:none}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 12px}
+.channel-form{display:grid;gap:10px;margin-top:10px}
+
+/* ---------- أزرار الصفوف ---------- */
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mini-btn{
+  font-family:inherit;font-size:11.5px;font-weight:800;color:var(--ink);
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+  border-radius:10px;padding:6px 10px;cursor:pointer;white-space:nowrap;
+}
+.mini-btn.ok{color:#8fe0b4;border-color:rgba(79,209,139,.30);background:rgba(79,209,139,.10)}
+.mini-btn.no{color:#ff9a9a;border-color:rgba(255,120,120,.28);background:rgba(255,120,120,.10)}
+.mini-btn:active{transform:scale(.96)}
+
+.k-verified{color:#8fe0b4}
+.k-open{color:#f0c98a}
+
+.st-pending{color:#f0c98a}
+.st-approved{color:#9fd8ff}
+.st-paid,.st-delivered{color:var(--ok)}
+.st-rejected{color:#ff9a9a}
+
+.field textarea{
+  font-family:inherit;font-size:13px;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);
+  border-radius:14px;padding:12px;width:100%;resize:vertical;
+}
+.field textarea:focus{outline:none;border-color:var(--gold)}
+.field input[type=file]{
+  font-family:inherit;font-size:12px;color:var(--muted);
+  background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.16);
+  border-radius:14px;padding:10px;width:100%;
+}
+
+/* حقول نموذج القناة */
+.channel-form input{
+  font-family:inherit;font-size:14px;font-weight:700;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);
+  border-radius:13px;padding:12px 14px;width:100%;
+}
+.channel-form input::placeholder{color:#5d5768;font-weight:600}
+.channel-form input:focus{outline:none;border-color:var(--gold)}
+.field[hidden]{display:none !important}

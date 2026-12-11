@@ -108,8 +108,10 @@ def load_state() -> dict | None:
         return None
     try:
         return json.loads(rows[0][0])
-    except json.JSONDecodeError:
-        return None
+    except json.JSONDecodeError as exc:
+        # الحالة موجودة بس مش مقروءة: ده مش "أول تشغيل"، ده عطل.
+        # لازم نوقف بدل ما نشتغل على افتراضيات ونكتب فوق البيانات الحقيقية.
+        raise RuntimeError(f"الحالة المحفوظة تالفة: {exc}") from exc
 
 
 def save_snapshot(data: dict, note: str = "", keep: int = 24) -> int:

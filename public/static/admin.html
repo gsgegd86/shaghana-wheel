@@ -60,6 +60,11 @@
         <span>أقل مبلغ للسحب (جنيه)</span>
         <input id="minWithdraw" type="number" min="1" step="1" inputmode="numeric" />
       </label>
+      <label class="field">
+        <span>أقصى زيادة من جايزة «دبل النقاط» (نقطة)</span>
+        <input id="doubleMaxBonus" type="number" min="1" step="1" inputmode="numeric" />
+      </label>
+      <p class="hint">الدبل بيضاعف نقاط اللاعب، والسقف ده بيمنع حد إنه يجمع نقاط ضخمة من لفة واحدة.</p>
       <button class="primary-btn" type="submit">حفظ الإعدادات</button>
       <p class="form-msg" id="settingsMsg"></p>
     </form>

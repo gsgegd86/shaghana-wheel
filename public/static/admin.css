@@ -229,3 +229,18 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .swatch.custom{position:relative;display:inline-flex;overflow:hidden;
   background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 .swatch.custom input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;cursor:pointer}
+
+/* تعديل أرصدة اللاعبين */
+.p-row{display:block!important}
+.p-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.p-adjust{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.p-adjust input{width:88px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(0,0,0,.35);color:var(--ink);font-family:inherit;font-size:13px;font-weight:700;text-align:center}
+.adj-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06)}
+.adj-row:first-child{border-top:0}
+.adj-who{font-weight:800}
+.adj-what{font-weight:800}
+.adj-what.ok{color:#4FD18B}
+.adj-what.no{color:#F2777A}
+.adj-before,.adj-at{color:var(--muted);font-size:11.5px}
+.admin-h.small{font-size:14px;margin-top:18px}

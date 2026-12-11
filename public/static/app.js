@@ -204,17 +204,23 @@ function renderStore() {
     list.innerHTML = items
       .map((it) => {
         const out = it.stock_left <= 0;
+        const short = Math.max(0, Number(it.price || 0) - Number(state.points || 0));
+        const poor = short > 0;
         const img = it.image
           ? `<img src="${it.image}" alt="${it.title}" loading="lazy" />`
           : `<span class="no-img">ش</span>`;
-        return `<li class="store-item ${out ? "is-out" : ""}">
+        const stockTxt = out
+          ? "خلص من المخزن"
+          : (it.kind === "code" ? "كود جاهز" : "بيتجهز بعد الموافقة");
+        const btnTxt = out ? "خلص" : poor ? `ناقصك ${short} نقطة` : "استبدل";
+        return `<li class="store-item ${out ? "is-out" : ""} ${poor && !out ? "is-short" : ""}">
           ${img}
           <b>${it.title}</b>
           ${it.desc ? `<span class="store-desc">${it.desc}</span>` : ""}
           <span class="store-price">${it.price} نقطة</span>
-          <span class="store-stock">${out ? "خلص من المخزن" : (it.kind === "code" ? "كود جاهز" : "بيتجهز بعد الموافقة")}</span>
-          <button type="button" class="primary-btn store-btn" data-buy="${it.id}" ${out ? "disabled" : ""}>
-            ${out ? "خلص" : "استبدل"}
+          <span class="store-stock">${stockTxt}</span>
+          <button type="button" class="primary-btn store-btn" data-buy="${it.id}" ${out || poor ? "disabled" : ""}>
+            ${btnTxt}
           </button>
         </li>`;
       })

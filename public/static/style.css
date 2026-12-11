@@ -393,7 +393,10 @@ body{
 .store-price{font-size:12.5px;font-weight:900;color:var(--gold)}
 .store-stock{font-size:10.5px;color:var(--muted)}
 .store-item.is-out{opacity:.6}
+.store-item.is-short .store-price{color:var(--muted,#9aa)}
+.store-stock.stock-short{color:#ffb4a2;font-weight:600}
 .store-btn{font-size:12.5px;padding:9px;border-radius:12px;margin-top:2px}
+.store-btn:disabled{opacity:.45;cursor:default;filter:grayscale(.4)}
 
 /* ---------- حالات الطلبات ---------- */
 .status{

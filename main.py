@@ -105,6 +105,7 @@ settings = {
     "bot_photo_ready": False,
     "welcome_v2": False,        # تصليح نص الترحيب المحفوظ مرة واحدة
     "welcome_v3": False,        # شيل وعد اللفات المجانية من النص المحفوظ
+    "theme": "gold",            # ثيم التطبيق اللي الأدمن بيختاره
     "min_withdraw": 20,         # أقل مبلغ للسحب
 }
 
@@ -1469,6 +1470,7 @@ def get_state(state=Depends(current_player), uid: str = Depends(current_uid)):
         "channels": _player_channels(),
         "gate": _gate_state(uid),
         "store_count": len([i for i in store_items if i.get("visible", True)]),
+        "theme": settings.get("theme") if settings.get("theme") in THEME_NAMES else "gold",
         "sound_tap": bool(settings.get("sound_tap", True)),
         "sound_spin": bool(settings.get("sound_spin", True)),
         "invite_link": _referral_link(uid),
@@ -2091,6 +2093,31 @@ def admin_unban_player(pid: str, user=Depends(admin_user)):
     return {"ok": True}
 
 
+THEMES = [
+    {"name": "gold",   "label": "دهبي (الأصلي)", "bg": "#0b0a10", "card": "#14111c", "accent": "#f5c75a", "accent2": "#d99b2b", "ink": "#f6f1e6"},
+    {"name": "green",  "label": "أخضر",          "bg": "#06110d", "card": "#0b1c15", "accent": "#35d08a", "accent2": "#1f9d5a", "ink": "#eafaf1"},
+    {"name": "blue",   "label": "أزرق",          "bg": "#070c18", "card": "#0c1426", "accent": "#4d9bff", "accent2": "#2f6fe0", "ink": "#eaf2ff"},
+    {"name": "purple", "label": "بنفسجي",        "bg": "#0c0716", "card": "#150e26", "accent": "#b47cff", "accent2": "#7a5ae0", "ink": "#f3ecff"},
+    {"name": "red",    "label": "أحمر",          "bg": "#12070a", "card": "#1e0d11", "accent": "#ff6b6b", "accent2": "#c6362e", "ink": "#ffeceb"},
+]
+THEME_NAMES = {t["name"] for t in THEMES}
+
+
+class ThemeIn(BaseModel):
+    name: str
+
+
+@app.post("/api/admin/theme")
+def admin_theme(body: ThemeIn, user=Depends(admin_user)):
+    """الأدمن بيختار ثيم، وبيتطبق على كل اللاعبين أول ما يفتحوا التطبيق."""
+    name = (body.name or "").strip()
+    if name not in THEME_NAMES:
+        return {"ok": False, "error": "الثيم مش معروف"}
+    settings["theme"] = name
+    _persist("admin-theme")
+    return {"ok": True, "theme": name}
+
+
 @app.get("/api/admin/config")
 def admin_config(user=Depends(admin_user)):
     """إعدادات اللوحة. الوصول محكوم بـ admin_user."""
@@ -2101,6 +2128,8 @@ def admin_config(user=Depends(admin_user)):
         "segments": [{**s, "kind_text": KIND_TEXT.get(s["kind"], s["kind"]),
                       "percent": round(max(0, s["weight"]) / total * 100, 1)} for s in segments],
         "segment_palette": SEGMENT_PALETTE,
+        "themes": THEMES,
+        "theme": settings.get("theme") or "gold",
         "messages": messages,
         "message_kinds": MESSAGE_KINDS,
         "tasks": tasks,

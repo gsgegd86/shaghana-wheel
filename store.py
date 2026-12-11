@@ -11,7 +11,12 @@ import os
 import sqlite3
 import time
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+DATABASE_URL = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("POSTGRES_URL")
+    or os.environ.get("POSTGRES_URL_NON_POOLING")
+    or ""
+).strip()
 IS_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 IS_SQLITE = DATABASE_URL.startswith("sqlite:///")
 

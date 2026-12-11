@@ -344,6 +344,31 @@ function renderStore() {
     : `<li class="empty">لسه مطلبتش حاجة</li>`;
 }
 
+let inviteWinShownAt = 0;
+let sheetIsInviteWin = false;
+
+function maybeShowInviteWin(win, need) {
+  if (!win || !win.at || win.at === inviteWinShownAt) return;
+  inviteWinShownAt = win.at;
+  sheetIsInviteWin = true;
+  showSheet(
+    "spin",
+    "مبروك! كسبت لفة",
+    `كمّلت ${need} دعوات موثّقة، واللفة بقت في حسابك (${win.spins || state.spins_left} لفة متاحة). عدادك رجع من أول وجديد.`
+  );
+  try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+}
+
+async function ackInviteWin() {
+  state.invite_win = null;
+  render();
+  try {
+    await api("/api/invite/seen", { method: "POST", body: "{}" });
+  } catch (e) {
+    /* لو الشبكة قطعت، العلامة بتفضل على السيرفر وهتظهر تاني */
+  }
+}
+
 function render() {
   renderGate();
   renderActions();
@@ -364,10 +389,18 @@ function render() {
   $("spinBtn").disabled = state.spins_left <= 0 || spinning;
 
   const need = state.invites_per_spin || 3;
-  const done = state.invites % need;
-  $("invites").textContent = done === 0 && state.invites > 0 ? need : done;
+  const win = state.invite_win || null;
+  // العداد بيرجع صفر بعد اللفة، بس طول ما الاحتفال لسه ما اتشافش بنوريه مكمّل
+  const done = win ? need : state.invites % need;
+  $("invites").textContent = done;
   $("invitesNeed").textContent = need;
-  $("invitesBar").style.width = `${Math.min(100, ((done === 0 && state.invites > 0 ? need : done) / need) * 100)}%`;
+  $("invitesBar").style.width = `${Math.min(100, (done / need) * 100)}%`;
+  $("invitesBar").classList.toggle("is-full", !!win);
+  const card = document.querySelector(".invites-card");
+  if (card) card.classList.toggle("is-celebrating", !!win);
+  const hint = $("invitesHint");
+  if (hint) hint.textContent = win ? "مبروك! كسبت لفة" : "كل ما تكمّلهم تاخد لفة";
+  maybeShowInviteWin(win, need);
 
   renderTasks();
   renderChannels();
@@ -594,6 +627,12 @@ function showSheet(kind, title, text) {
 function hideSheet() {
   $("sheet").classList.remove("is-open");
   $("sheetBackdrop").classList.remove("is-open");
+  if (sheetIsInviteWin) {
+    sheetIsInviteWin = false;
+    // بنسيب البار مكمّل شوية بعد ما يقفل الرسالة، عشان يشوف ٣ من ٣
+    // قبل ما العداد يرجع صفر
+    setTimeout(ackInviteWin, 1400);
+  }
 }
 
 /* ---------------- التنقل ---------------- */
